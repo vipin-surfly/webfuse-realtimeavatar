@@ -42,12 +42,17 @@ the tool plane logs the call. On GitHub Pages (no backend), open
 
 The full deployment story is in [GUIDE.md §6](GUIDE.md) — the short version:
 
-1. **Tunnel** (required: the session popup is https, so it cannot fetch
-   `http://localhost`): claim a free static ngrok domain
-   ([dashboard.ngrok.com/domains](https://dashboard.ngrok.com/domains)), put
-   `NGROK_DOMAIN=yourname.ngrok-free.app` in `.env`, then install the
-   systemd services from GUIDE.md §6.2 (or run `./start-demo.sh` — it prints
-   the `SESSION_API_URL` to set).
+1. **A public https URL for the mint server** (the session popup is https,
+   so it can't call `http://localhost`). Two ways:
+   - **Host it — the real-world path**: `server.js` is one zero-dependency
+     file; put it on any HTTPS host (VM, container, Render/Railway/Fly,
+     the customer's infra) with the key in its environment.
+   - **ngrok from your laptop — demos only**: claim a free static domain
+     ([dashboard.ngrok.com/domains](https://dashboard.ngrok.com/domains)),
+     put `NGROK_DOMAIN=yourname.ngrok-free.app` in `.env`, then install the
+     systemd services from GUIDE.md §6.2 (or run `./start-demo.sh` — it
+     prints the `SESSION_API_URL` to set). A tunnel is a demo shortcut,
+     never part of a real deployment.
 2. **Space** — Webfuse Studio → meeting Space (start page: booking.com) →
    install the extension from this repository's `extension` branch (the
    importer needs a public repo + `manifest.json` at the ref's root — a

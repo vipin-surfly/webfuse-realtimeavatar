@@ -49,25 +49,24 @@ cp .env.example .env
 
 Open `.env` and paste your key after `REALTIME_AVATAR_API_KEY=`.
 
-**Step 5 — Make the public URL (the tunnel).**
+**Step 5 — Give the server a public https URL.**
 The avatar panel runs inside an https Webfuse session, so it cannot call
-`http://localhost` — your server needs a public https URL.
-One-time: claim your **free static domain** at
-[dashboard.ngrok.com/domains](https://dashboard.ngrok.com/domains)
-(pick any available name). Add one line to `.env`:
+`http://localhost`. Pick **one**:
 
-```
-NGROK_DOMAIN=yourname.ngrok-free.app
-```
+**A. Host it — what you will do for any real customer.** `server.js` is a
+single zero-dependency file: put it on any HTTPS host (a VM, a container,
+Render/Railway/Fly — even the free tiers, or the customer's own infra)
+with `REALTIME_AVATAR_API_KEY` in its environment. The URL is then
+`https://your-host/api/session` — permanent, nothing runs on your laptop.
 
-Then run:
+**B. ngrok from your laptop — only for demos before infra exists.**
+Claim your free static domain at
+[dashboard.ngrok.com/domains](https://dashboard.ngrok.com/domains), add
+`NGROK_DOMAIN=yourname.ngrok-free.app` to `.env`, run `./start-demo.sh` —
+it prints your URL. ⚠️ A tunnel is a demo shortcut: it runs on your
+laptop and dies with it — never part of a real deployment.
 
-```bash
-./start-demo.sh
-```
-
-✅ *It prints your URL — copy it:*
-`SESSION_API_URL = https://yourname.ngrok-free.app/api/session`
+✅ *Either way you now have:* `SESSION_API_URL = https://…/api/session`
 
 **Step 6 — Check the avatar works (no Webfuse yet).**
 Open `http://localhost:3338/demo.html` → click **Call** → allow the mic →
@@ -167,13 +166,12 @@ Three deliverables, plus an ops layer:
    └── navigate_to_website → browser.webfuseSession.relocate(url)
          └── the co-browsed page moves for EVERY participant
 
-   Your machine (the FDE's laptop is fine)
-   ├── systemd --user: rta-server.service   (node server.js, port 3338)
-   ├── systemd --user: rta-ngrok.service     (ngrok http 3338)
-   │     └── public https URL → localhost:3338   (a tunnel is REQUIRED:
-   │         the session popup is https; Firefox blocks http://localhost
-   │         as mixed content. Bind a static domain — see §6.2.)
-   └── .env: REALTIME_AVATAR_API_KEY (never leaves this machine)
+   The mint server (any HTTPS host in a real deployment; for a demo,
+   the FDE's laptop + a tunnel — §6.2)
+   ├── node server.js (zero-dependency, one env var: the API key)
+   ├── https URL → the server  (hosted, or ngrok-tunneled: the session
+   │     popup is https and can never call http://localhost)
+   └── REALTIME_AVATAR_API_KEY (never leaves this server)
 
    GitHub
    ├── repo  vipin-surfly/webfuse-realtimeavatar (public — Webfuse imports
@@ -196,7 +194,7 @@ Three deliverables, plus an ops layer:
 | `server.js` | your machine (systemd) | Mint + verbatim relay + release + avatars/credits relays + static; the ONLY place the API key lives |
 | `extension/` | Webfuse Space | Floating avatar panel; tool plane → `webfuseSession` |
 | `extension/vendor/avatar-sdk.mjs` | the extension | livekit-client 2.22.3 + realtime-avatar 0.40.0 `/tools` + `/browser`, esbuild-bundled with browser-safety defines |
-| `start-demo.sh` + systemd units | your machine | One-command / automatic restart of server + tunnel |
+| `start-demo.sh` + systemd units | your machine (demo path only) | One-command / automatic restart of server + tunnel — hosted deployments use the host's process manager instead |
 | Realtime Avatar | cloud | The call: STT → LLM → voice → video over LiveKit, metered by the second |
 | Webfuse | cloud | Spaces, sessions, extensions, the co-browsed page she drives |
 
@@ -428,7 +426,7 @@ Three parties provide one thing each. Total time: **~30 minutes**.
 | Party | Provides | Where |
 |---|---|---|
 | Realtime Avatar portal | API key + a callable avatar (+ credits) | §6.1 (~5–10 min) |
-| Your machine | This repo: mint server + tunnel, as services | §6.2 (~10 min) |
+| The mint server | This repo's `server.js` — **hosted on any HTTPS host for real deployments**, or tunneled from your laptop for a demo | §6.2 (~10 min) |
 | Webfuse Studio | A Space with a start page + the extension + 4 settings | §6.3 (~5–10 min) |
 
 ### 6.1 Realtime Avatar portal — key, avatar, credits
@@ -509,7 +507,7 @@ newly created API key while it is active; members cannot (see step 2).
    guessing); writes are opt-in via `REALTIME_AVATAR_ALLOW_WRITES=1`
    (`create_avatar_from_image`, `start_call` — these spend credits).
 
-### 6.2 Your machine — repo, key, tunnel, services
+### 6.2 The mint server — host it (real) or tunnel it (demo)
 
 1. **Clone and install**:
    ```bash
@@ -523,21 +521,31 @@ newly created API key while it is active; members cannot (see step 2).
    ```
    REALTIME_AVATAR_API_KEY=<your key>
    ```
-3. **Claim your ngrok static domain (one-time, ends URL churn forever)** —
-   a tunnel is *required*: the session popup runs on https and cannot fetch
-   `http://localhost` (Firefox blocks it as mixed content). Sign up at
-   ngrok.com (free), install the agent (`ngrok config add-authtoken …`),
-   and reserve your **one free static domain** at
-   [dashboard.ngrok.com/domains](https://dashboard.ngrok.com/domains) —
-   e.g. `yourname.ngrok-free.app`. Add it to `.env`:
-   ```
-   NGROK_DOMAIN=yourname.ngrok-free.app
-   ```
-   Without this, every reboot mints a new random tunnel URL and the Studio
-   setting goes stale — the single most recurring failure of this POC
-   (§7, bug 9).
-4. **Install the systemd user services** (auto-start on boot, restart on
-   crash; alternatively run `./start-demo.sh` manually whenever needed):
+3. **Choose how the Webfuse panel reaches the server.** The session
+   popup is https, so it can never call `http://localhost` — the mint
+   server needs a public https URL. Two ways to get one:
+
+   **A. Host it — the real-world path, what you do for any customer.**
+   `server.js` is one zero-dependency file that only needs Node and one
+   environment variable. Put it on any HTTPS host — a VM, a container,
+   Render/Railway/Fly (free tiers are plenty for a demo), or the
+   customer's own infra:
+   - environment: `REALTIME_AVATAR_API_KEY=…`
+   - start: `node server.js` (via the host's process manager — systemd,
+     Docker, whatever the host provides; `PORT` is configurable)
+   - `SESSION_API_URL` in Studio becomes
+     `https://your-host/api/session` — a permanent URL, nothing on
+     your laptop, no tunnel, no ngrok account. Skip to step 5.
+
+   **B. Tunnel it — demo shortcut only, from your laptop.** For a
+   10-minute pitch before any infra exists: an ngrok tunnel gives the
+   local server a public https face. Claim your **one free static
+   domain** at
+   [dashboard.ngrok.com/domains](https://dashboard.ngrok.com/domains)
+   (e.g. `yourname.ngrok-free.app`), add it to `.env`
+   (`NGROK_DOMAIN=yourname.ngrok-free.app`), and install the two
+   systemd user services below so both survive reboots — or just run
+   `./start-demo.sh` whenever you need them:
    ```bash
    mkdir -p ~/.config/systemd/user
    cat > ~/.config/systemd/user/rta-server.service <<'EOF'
@@ -568,13 +576,16 @@ newly created API key while it is active; members cannot (see step 2).
    systemctl --user daemon-reload
    systemctl --user enable --now rta-server rta-ngrok
    ```
-   (`start-demo.sh` binds `NGROK_DOMAIN` from `.env` automatically if you
-   prefer manual starts.)
+   ⚠️ Remember what the tunnel is: a demo tool on your laptop. It dies
+   with the machine, the free URL rotates without a static domain
+   (§7, bug 9), and no customer deployment should ever depend on it.
+   When the deal is real, move to option A — it's the same file.
+4. *(Option B only)* — covered above.
 5. **Verify this half**:
    ```bash
    ./start-demo.sh        # or: systemctl --user status rta-server rta-ngrok
    curl http://localhost:3338/api/credits     # your RTA balance, via the server
-   curl -X POST https://yourname.ngrok-free.app/api/session \
+   curl -X POST https://your-host/api/session \
         -H 'content-type: application/json' -d '{}'     # 402/500-ish is fine —
    ```
    The last curl MINTS a real call if the key works (an empty avatarId
@@ -786,7 +797,7 @@ and did.
 | Mint 409 `avatar_not_callable` | stream-only host (no idle loop) | call an avatar whose row has an idle loop |
 | Sits in "connecting" forever | grant was wrapped/reshaped in transit | server must relay the platform body VERBATIM |
 | Stuck "In line" forever | retrying without the ticket | the queue loop must resend `queueTicketId` every attempt |
-| `NetworkError` / "Failed to fetch" on mint | tunnel URL is stale (reboot) or server down | `./start-demo.sh`; set SESSION_API_URL to the URL it prints; bind a static domain (§6.2 step 3) |
+| `NetworkError` / "Failed to fetch" on mint | tunnel URL is stale (reboot) or server down — demo path only | `./start-demo.sh`; set SESSION_API_URL to the URL it prints; bind a static domain (§6.2B) — or host the server (§6.2A) and this row never applies |
 | Firefox: "Cross-Origin Request Blocked" | mint URL is `http://` (mixed content) | use the https tunnel URL |
 | Panel says "No SESSION_API_URL configured" after a settings edit | settings are read at session start | close the session, start a fresh one |
 | She is silent (video fine) | autoplay blocked the audio element | click once inside the panel; if a red message appears, follow it; verify v0.2.0+ in Studio |
