@@ -1,0 +1,35 @@
+{
+    "manifest_version": 3,
+    "version": "0.2.1",
+    "name": "Realtime Avatar for Webfuse",
+    "homepage_url": "https://github.com/vipin-surfly/webfuse-realtimeavatar",
+    "host_permissions": ["<all_urls>"],
+    "background": {
+        "service_worker": "background.js"
+    },
+    "action": {
+        "default_popup": "popup.html"
+    },
+    "env": [
+        {
+            "key": "SESSION_API_URL",
+            "value": "",
+            "description": "HTTPS (or http://localhost) endpoint of the session-mint server (server.js in the repo): POST {avatarId} → the Realtime Avatar connection payload relayed verbatim. The API key stays on that server. It must send Access-Control-Allow-Origin: *."
+        },
+        {
+            "key": "AVATAR_ID",
+            "value": "seed-rin-ashfall",
+            "description": "Which avatar to call (an ava_… id, or a public example avatar like seed-rin-ashfall). Honored unless the mint server locks AVATAR_ID in its environment."
+        },
+        {
+            "key": "IDLE_VIDEO_URL",
+            "value": "https://realtimeavatar.ai/api/assets/public/characters/rin-ashfall/idle-10s.mp4",
+            "description": "Looping idle clip shown in the panel while the call connects. Copy the pair (idle + poster) that belongs to the avatar you are using — the filenames are not a scheme."
+        },
+        {
+            "key": "POSTER_URL",
+            "value": "https://realtimeavatar.ai/api/assets/public/characters/rin-ashfall/portrait.png",
+            "description": "Still portrait shown before the idle clip loads."
+        }
+    ]
+}
