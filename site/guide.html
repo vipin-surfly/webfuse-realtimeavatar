@@ -75,10 +75,95 @@
     <a href="https://github.com/vipin-surfly/webfuse-realtimeavatar">GitHub</a>
   </nav>
   <main><article><h1>Webfuse × Realtime Avatar — The Complete Guide</h1>
-<p>This guide explains everything in this project: what it does, how every piece
-works, <strong>the end-to-end setup runbook (portal + Studio + your machine, §6)</strong>,
-how to demo it, the bugs we hit while building it (each one cost real time —
-that section is why FDEs can trust this guide), and how to troubleshoot it.</p>
+<p><strong>Start here: the 10 steps below (~30 minutes).</strong> Everything after them is
+reference — what each piece is, why it works that way, the bugs we hit,
+and the troubleshooting table.</p>
+<hr>
+<h2>The 10 steps (~30 minutes)</h2>
+<p>You need: a Realtime Avatar account (you have one), any machine for a
+small server, and a Webfuse account (trial: <a href="mailto:support@webfuse.com">support@webfuse.com</a>).</p>
+<h3>Part A — realtimeavatar.ai (~5 minutes)</h3>
+<p><strong>Step 1 — Get your API key.</strong>
+Go to <strong>Settings → API keys</strong> (realtimeavatar.ai) → <strong>Create API key</strong> →
+name it → <strong>copy it now</strong> — it is shown only once; the list stays masked.</p>
+<p><strong>Step 2 — Pick your avatar.</strong></p>
+<ul>
+<li>Easiest: use <code>seed-ada-kinetic</code> (a public example avatar — ready, free,
+nothing to create).</li>
+<li>Or your own: <strong>Avatars</strong> page → create → upload <strong>one portrait photo</strong> →
+wait ~2 minutes until its status says <strong>ready</strong>. Only &quot;ready&quot; avatars
+can be called.</li>
+</ul>
+<p>Also copy its two asset URLs (idle video + portrait image — the filenames
+are different for every avatar, do not guess them):</p>
+<ul>
+<li><code>https://realtimeavatar.ai/api/assets/public/characters/ada-kinetic/idle-10s.mp4</code></li>
+<li><code>https://realtimeavatar.ai/api/assets/public/characters/ada-kinetic/portrait.png</code></li>
+</ul>
+<p>✅ <em>You now have: an API key, an avatar id, and its idle + poster URLs.</em></p>
+<h3>Part B — your machine (~10 minutes)</h3>
+<p><strong>Step 3 — Get the code.</strong></p>
+<pre><code class="language-bash">git clone https://github.com/vipin-surfly/webfuse-realtimeavatar.git
+cd webfuse-realtimeavatar
+npm install --legacy-peer-deps
+</code></pre>
+<p><strong>Step 4 — Add your key.</strong></p>
+<pre><code class="language-bash">cp .env.example .env
+</code></pre>
+<p>Open <code>.env</code> and paste your key after <code>REALTIME_AVATAR_API_KEY=</code>.</p>
+<p><strong>Step 5 — Make the public URL (the tunnel).</strong>
+The avatar panel runs inside an https Webfuse session, so it cannot call
+<code>http://localhost</code> — your server needs a public https URL.
+One-time: claim your <strong>free static domain</strong> at
+<a href="https://dashboard.ngrok.com/domains">dashboard.ngrok.com/domains</a>
+(pick any available name). Add one line to <code>.env</code>:</p>
+<pre><code>NGROK_DOMAIN=yourname.ngrok-free.app
+</code></pre>
+<p>Then run:</p>
+<pre><code class="language-bash">./start-demo.sh
+</code></pre>
+<p>✅ <em>It prints your URL — copy it:</em>
+<code>SESSION_API_URL = https://yourname.ngrok-free.app/api/session</code></p>
+<p><strong>Step 6 — Check the avatar works (no Webfuse yet).</strong>
+Open <code>http://localhost:3338/demo.html</code> → click <strong>Call</strong> → allow the mic →
+she talks to you. Say <em>&quot;open wikipedia.org&quot;</em> and watch the tool log fire.
+✅ <em>You hear her and she hears you → Parts A and B are done.</em>
+<em>(If not, see the troubleshooting table — every failure we hit has a row.)</em></p>
+<h3>Part C — Webfuse (~10 minutes)</h3>
+<p>New to Webfuse? It is a <strong>shared browser inside a session</strong>: the customer
+and your agents all see (and can move) the same web page together.
+<strong>Studio</strong> (studio.webfuse.io) is where you configure everything.</p>
+<p><strong>Step 7 — Create the Space.</strong>
+Webfuse Studio → <strong>Spaces → New</strong> → name it <em>Realtime Avatar POC</em>, type
+<strong>meeting</strong>. Then Space <strong>settings → startup page</strong> → <code>https://www.booking.com/</code>
+(full URL, with <code>https://</code>).
+✅ <em>You now have a Space link like <code>https://webfu.se/+your-space/</code>.</em></p>
+<p><strong>Step 8 — Install the extension.</strong>
+Studio → your Space → <strong>Extensions</strong> → install <strong>from repository</strong>:</p>
+<ul>
+<li>repository: <code>vipin-surfly/webfuse-realtimeavatar</code></li>
+<li>ref: <code>extension</code></li>
+</ul>
+<p>(The repo is public — that is required.)</p>
+<p><strong>Step 9 — Fill in the four settings.</strong>
+In the extension&#39;s settings, paste exactly these:</p>
+<ul>
+<li><code>SESSION_API_URL</code> → the URL from <strong>step 5</strong></li>
+<li><code>AVATAR_ID</code> → <code>seed-ada-kinetic</code> (or your <code>ava_…</code>)</li>
+<li><code>IDLE_VIDEO_URL</code> → the idle video from <strong>step 2</strong></li>
+<li><code>POSTER_URL</code> → the portrait image from <strong>step 2</strong></li>
+</ul>
+<p>⚠️ Settings only load when a <strong>new</strong> session starts — always close the old
+session after changing them.</p>
+<p><strong>Step 10 — Test it.</strong>
+Open your Space link → the avatar panel floats bottom-right → <strong>Call</strong> →
+allow the mic. She asks about your trip. Say:
+<strong>&quot;take me to the flight deals page.&quot;</strong>
+✅ <em>The Booking.com page moves for everyone in the session while she
+narrates. Open the same link in a second browser window and watch both
+move together — that is the demo.</em></p>
+<p>Something not working? → <strong>Troubleshooting (§8)</strong> — or the full detail
+for every step in <strong>§6</strong>.</p>
 <hr>
 <h2>1. What this is</h2>
 <p>A POC that puts <strong>a live AI avatar with hands inside a Webfuse co-browsing
