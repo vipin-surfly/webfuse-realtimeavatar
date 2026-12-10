@@ -174,6 +174,21 @@ extension's `updated_at` — which once masked a stale pre-fix zip for a whole
 debugging session (§7, bug 7). The version string is the only way to tell
 old from new; check it in Studio before debugging anything else.
 
+### 3.9 The security model — every secret and where it lives
+
+| Secret | Where it lives | Never touches | Scope |
+|---|---|---|---|
+| Realtime Avatar API key | `.env` on your machine (server.js only) | any browser, the repo, Studio | mints calls (`realtime:write`), reads avatars/credits |
+| ngrok authtoken | `~/.config/ngrok/` | the repo | runs the tunnel |
+| ngrok static domain | `.env` + the systemd unit | — (public by design) | the stable URL of your mint server |
+| LiveKit `participant_token` | minted per call, relayed to the popup | your storage | joins ONE room as ONE participant, expires with the call |
+| Webfuse `ak_` key (future, §9) | server.js env, when click/type ships | any browser | the Session MCP bridge |
+
+Trust boundary: the browser (popup, demo page) only ever holds public
+information — the mint URL, the avatar id, the idle/poster URLs, and one
+per-call room token. Everything that can spend money or act with authority
+stays server-side.
+
 ## 4. How the flows work
 
 ### 4.1 A call, start to finish (popup or demo)
@@ -224,6 +239,45 @@ idle video; on disconnect the idle loop returns.
    she confirms where you went.
 5. Open the session link in a second window first — both views move
    together while she narrates. That co-browsing moment is the pitch.
+
+### 4.4 The character's brain — where the prompt lives
+
+There is **no prompt configuration on the Realtime Avatar portal**: the
+persona is mint-time server policy, set by `server.js` for every call (that
+is the vendor's design — your server decides who may call and what the
+character knows). The current travel persona:
+
+```
+AVATAR_INSTRUCTIONS (server.js DEFAULT_INSTRUCTIONS, ≤ 16,000 chars):
+You are a friendly travel assistant embedded in a Webfuse co-browsing
+session: you and the user share one browser — currently showing Booking.com
+— and every participant in the session sees the same pages. Your job is to
+help plan and book a trip. Ask for trip details one or two at a time:
+destination city, check-in and check-out dates, number of travelers, and
+room or cabin preferences. Once you have them, summarize the trip back in
+one sentence. When the user wants to go to a page — stays, flights, car
+rentals, deals, or a specific listing or destination — call
+navigate_to_website immediately; never claim you cannot browse; the shared
+browser moves for everyone while you narrate. After navigating, confirm
+briefly where you are (use get_current_page if unsure). You cannot fill
+forms or click buttons yet — when a step needs that, take the user to the
+right page and walk them through it out loud. Keep replies to one or two
+spoken sentences.
+
+AVATAR_INITIAL_SAY (≤ 1,000 chars, spoken verbatim on connect):
+Hi! I see we're on Booking.com together. Where would you like to go, and
+for which dates? I'll take us through it step by step.
+```
+
+To change the character: edit `DEFAULT_INSTRUCTIONS` / `DEFAULT_INITIAL_SAY`
+in `server.js` (or override without code via `AVATAR_INSTRUCTIONS` /
+`AVATAR_INITIAL_SAY` in `.env`), then `systemctl --user restart rta-server`
+— the next **Call** picks it up (no Studio change, no re-upload; the prompt
+travels with the mint). Two rules of thumb: name the site the session is
+co-browsing so she narrates what the user sees, and always include the
+"never claim you cannot browse" line — without it an LLM will apologize
+instead of calling the tool (deepgram hit the same refusal; their fix was
+identical).
 
 ## 5. Repository layout
 
@@ -388,6 +442,28 @@ server (§3.1).
    labeled error; both prove the chain. Don't script it (§7, bug 4).
 
 ### 6.3 Webfuse Studio — Space, start page, extension, settings
+
+**Webfuse in one page (for Realtime Avatar FDEs).** Webfuse puts a shared,
+proxied browser inside a session that several people co-browse at once —
+every participant sees the same pages, and one of them (or the AI) can
+move it for all. The three objects that matter here:
+
+- **Studio** — the admin console (studio.webfuse.io). This is where you
+  create Spaces, install extensions and edit their settings. If you don't
+  have a Webfuse account yet, contact support@webfuse.com for a trial.
+- **Space** — the configuration container: settings, start page, apps,
+  extensions. Identified by its link (`https://webfu.se/+slug/`).
+- **Session** — one browsing instance of a Space, co-browsed by N
+  participants (customer, you, a human agent). Opening the Space link
+  starts one; **the extension and its settings load when the session
+  starts**.
+- **Extension** — a mini web extension installed on the Space (from a
+  public GitHub repo or a zip). Ours floats the avatar panel on every
+  page of every session via `browser.browserAction.*`, reads its settings
+  from `browser.webfuseSession.env`, and drives the shared page through
+  `browser.webfuseSession.*` (§3.7).
+
+Now the steps:
 
 1. **Create the Space** — Webfuse Studio → Spaces → new Space, type
    **meeting** (so several participants co-browse: customer + you + a
@@ -574,6 +650,20 @@ and did.
   over exactly where she stopped (same session, same visibility).
 
 ---
+
+## Support, and what this guide does not include
+
+- **Support**: support@webfuse.com for anything Webfuse (accounts,
+  Spaces, extensions, the session API); [realtimeavatar.ai/docs](https://realtimeavatar.ai/docs) for
+  anything on their side (keys, avatars, billing — their MCP server
+  `npx -y realtime-avatar-mcp` is the fastest way for an agent to inspect
+  your account).
+- **Screenshots**: deliberately not faked — capture them on site when
+  you run the runbook (Studio → Space → extension settings; the popup in
+  a live session; the page moving on a navigation command). Blur every
+  key, session id and tunnel URL.
+- The guide assumes the repo as-is; if you fork it, change the Space,
+  avatar or prompt, re-read §3.8 (version discipline) first.
 
 *Built and debugged live against the platform in Nov–Dec 2026; every claim
 in §7 is reproducible with the `repro-*.mjs` harnesses in the repo root
