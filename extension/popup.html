@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Realtime Avatar</title>
+  <style>
+    :root {
+      --bg: light-dark(#ffffff, #0d1220);
+      --bg-soft: light-dark(#f6f7f9, #111827);
+      --text: light-dark(#14161c, #e8edf5);
+      --text-soft: light-dark(#5c6470, #8b96a8);
+      --border: light-dark(#e4e7eb, #1e2a3f);
+      --accent: light-dark(#0b8f68, #2ee6a8);
+      --accent-ink: light-dark(#ffffff, #06251a);
+      --live: #1a9c5b;
+      --err: #c2372f;
+      --amber: #a06a12;
+      color-scheme: light dark;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    header {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      flex: 0 0 auto;
+    }
+    header .dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--text-soft); flex: 0 0 auto;
+    }
+    header .dot.live { background: var(--live); box-shadow: 0 0 8px rgba(26, 156, 91, 0.8); }
+    header .dot.err  { background: var(--err); }
+    header h1 { font-size: 14.5px; font-weight: 800; flex: 1; }
+    header .status { font-size: 11.5px; color: var(--text-soft); white-space: nowrap; }
+
+    #stage {
+      flex: 1 1 auto;
+      position: relative;
+      min-height: 0;
+      background: #05070c;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    /* the live track fills the stage; the idle clip sits under it and
+       is covered once real frames arrive */
+    video {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      background: #05070c;
+    }
+    #poster {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      background: #05070c;
+    }
+    #liveTrack { z-index: 2; visibility: hidden; }
+    #idleTrack { z-index: 1; }
+    #overlay {
+      position: absolute; inset: 0; z-index: 3;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 14px; padding: 18px;
+      background: rgba(5, 7, 12, 0.55);
+      backdrop-filter: blur(2px);
+    }
+    #overlay[hidden] { display: none; }
+    #call {
+      width: 84px; height: 84px;
+      border-radius: 50%; border: none;
+      background: var(--accent); color: var(--accent-ink);
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(26, 156, 91, 0.35);
+      transition: transform 0.1s ease;
+    }
+    #call:hover { transform: scale(1.04); }
+    #call:disabled { opacity: 0.6; cursor: default; transform: none; }
+    #call .sub { display: block; font-size: 10.5px; font-weight: 700; margin-top: 2px; }
+    #hint { color: #dbe4f0; font-size: 12.5px; text-align: center; max-width: 260px; text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
+    #err { color: #ffb4ae; font-size: 12px; text-align: center; max-width: 260px; display: none; text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
+
+    footer {
+      flex: 0 0 auto;
+      display: flex; align-items: center; gap: 8px;
+      padding: 9px 12px;
+      border-top: 1px solid var(--border);
+    }
+    footer .stats { font-size: 11px; color: var(--text-soft); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #stop, #toolsNote {
+      border: 1px solid var(--err); color: var(--err);
+      background: transparent; border-radius: 8px;
+      padding: 5px 12px; font: inherit; font-weight: 700; cursor: pointer;
+      flex: 0 0 auto;
+    }
+    #stop { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="dot" id="dot"></span>
+    <h1 id="title">Realtime Avatar</h1>
+    <span class="status" id="status">Ready</span>
+  </header>
+
+  <div id="stage">
+    <img id="poster" alt="">
+    <video id="idleTrack" muted playsinline loop autoplay></video>
+    <video id="liveTrack" playsinline></video>
+    <audio id="remoteAudio" autoplay playsinline></audio>
+    <div id="overlay">
+      <button id="call" title="Start a live avatar call">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" style="margin-bottom:-4px"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3z"/><path d="M19 11a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg>
+        <span class="sub" id="callLabel">Call</span>
+      </button>
+      <p id="hint">One click and she is live: a realtime avatar you can talk to —
+        and she <b>drives this shared browser</b>. Try: <i>“take me to wikipedia.org”</i>.
+        Your voice goes straight from this browser to the avatar call.</p>
+      <p id="err"></p>
+    </div>
+  </div>
+
+  <footer>
+    <span class="stats" id="stats"></span>
+    <span class="stats" id="toolsNote" style="display:none; color: var(--amber); border-color: var(--amber); font-size: 10.5px;"></span>
+    <button id="stop" title="End the call">End</button>
+  </footer>
+
+  <script type="module" src="./popup.js"></script>
+</body>
+</html>

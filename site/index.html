@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>An agent with a face, a voice, eyes, and hands — Webfuse × Realtime Avatar</title>
+  <meta name="description" content="Put a live AI avatar inside a Webfuse co-browsing session: she talks with the customer and drives the shared browser — every participant watches the page move while she narrates.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230d1220'/><circle cx='16' cy='12' r='5' fill='%23e8b4ff'/><path d='M7 26c2-5 6-7 9-7s7 2 9 7' fill='%234da3ff'/></svg>">
+  <style>
+    :root {
+      --bg: #0b0f1a;
+      --bg-soft: #111827;
+      --card: #0f1626;
+      --border: #1e2a3f;
+      --text: #e8edf5;
+      --text-soft: #8b96a8;
+      --purple: #c99bff;
+      --purple-dim: #6d4a9e;
+      --blue: #4da3ff;
+      --blue-dim: #1f4d75;
+      --green: #2ee6a8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif;
+      background:
+        radial-gradient(1100px 500px at 85% -10%, rgba(201, 155, 255, 0.08), transparent 60%),
+        radial-gradient(900px 500px at -10% 10%, rgba(77, 163, 255, 0.07), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 0 22px; }
+
+    nav { display: flex; align-items: center; gap: 12px; padding: 20px 0; }
+    nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; }
+    nav .brand .mark { width: 26px; height: 26px; border-radius: 7px; background: #0d1220; border: 1px solid var(--border); display: grid; place-items: center; }
+    nav .brand .x { color: var(--text-soft); font-weight: 500; }
+    nav .spacer { flex: 1; }
+    nav a.lnk { color: var(--text-soft); text-decoration: none; font-size: 13.5px; font-weight: 600; }
+    nav a.lnk:hover { color: var(--text); }
+
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 11.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--purple);
+      border: 1px solid var(--purple-dim); border-radius: 999px; padding: 5px 13px;
+      background: rgba(201, 155, 255, 0.06);
+    }
+    .eyebrow .pip { width: 7px; height: 7px; border-radius: 50%; background: var(--purple); }
+
+    header.hero { padding: 54px 0 42px; max-width: 800px; }
+    header.hero h1 { font-size: clamp(30px, 5vw, 48px); line-height: 1.12; font-weight: 800; letter-spacing: -0.025em; margin: 22px 0 0; }
+    header.hero h1 .rta { color: var(--purple); }
+    header.hero h1 .wf { color: var(--blue); }
+    header.hero p.lede { color: var(--text-soft); font-size: 17px; margin-top: 18px; max-width: 660px; }
+    header.hero .ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+    a.btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      border-radius: 999px; padding: 11px 22px; font-size: 14.5px; font-weight: 700;
+      text-decoration: none; transition: transform 0.08s ease;
+    }
+    a.btn:hover { transform: translateY(-1px); }
+    a.btn.primary { background: var(--purple); color: #1c0b2e; box-shadow: 0 6px 22px rgba(201, 155, 255, 0.25); }
+    a.btn.ghost { color: var(--text); border: 1px solid var(--border); background: rgba(17, 24, 39, 0.6); }
+    a.btn.ghost:hover { border-color: var(--text-soft); }
+
+    section { padding: 30px 0; }
+    h2.sec { font-size: clamp(20px, 3vw, 27px); font-weight: 800; letter-spacing: -0.015em; margin-top: 10px; }
+    p.secsub { color: var(--text-soft); margin-top: 8px; max-width: 580px; font-size: 15px; }
+
+    /* ---- the body plan ---- */
+    .brain {
+      display: flex; align-items: center; gap: 16px;
+      border: 1px solid var(--border); border-radius: 16px;
+      background: linear-gradient(180deg, rgba(232, 237, 245, 0.05), transparent 55%), var(--card);
+      padding: 20px 22px; margin-top: 26px;
+    }
+    .brain .icon {
+      flex: 0 0 auto; width: 52px; height: 52px; border-radius: 14px;
+      display: grid; place-items: center;
+      background: rgba(232, 237, 245, 0.07); color: var(--text);
+      border: 1px solid var(--border); font-size: 24px;
+    }
+    .brain h3 { font-size: 16.5px; font-weight: 800; }
+    .brain p { color: var(--text-soft); font-size: 13.5px; }
+    .brain .tag {
+      margin-left: auto; flex: 0 0 auto; font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+      color: var(--text-soft); border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px;
+    }
+
+    .senses { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+    @media (max-width: 760px) { .senses { grid-template-columns: 1fr; } }
+    .sense-col { display: flex; flex-direction: column; gap: 14px; }
+    .sense-col .colhead {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 11.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--text-soft); padding: 2px 4px 0;
+    }
+    .sense-col .colhead i { width: 8px; height: 8px; border-radius: 50%; }
+    .sense-col.rta .colhead i { background: var(--purple); }
+    .sense-col.wf .colhead i { background: var(--blue); }
+
+    .sense {
+      border: 1px solid var(--border); border-radius: 16px;
+      background: var(--card); padding: 18px 20px;
+      display: flex; gap: 15px; align-items: flex-start;
+    }
+    .sense .icon { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; }
+    .sense h3 { font-size: 15.5px; font-weight: 800; }
+    .sense p { color: var(--text-soft); font-size: 13.5px; margin-top: 5px; }
+    .sense .tech { font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; border-radius: 999px; padding: 2px 9px; margin-top: 8px; display: inline-block; }
+    .sense-col.rta .sense .icon { background: rgba(201, 155, 255, 0.1); color: var(--purple); }
+    .sense-col.rta .sense { border-color: rgba(201, 155, 255, 0.22); }
+    .sense-col.rta .sense .tech { color: var(--purple); border: 1px solid var(--purple-dim); }
+    .sense-col.wf .sense .icon { background: rgba(77, 163, 255, 0.1); color: var(--blue); }
+    .sense-col.wf .sense { border-color: rgba(77, 163, 255, 0.22); }
+    .sense-col.wf .sense .tech { color: var(--blue); border: 1px solid var(--blue-dim); }
+
+    /* ---- one turn of the conversation ---- */
+    .turn {
+      margin-top: 26px;
+      border: 1px solid var(--border); border-radius: 18px;
+      background: var(--card); overflow: hidden;
+    }
+    .turn .bar {
+      display: flex; align-items: center; gap: 8px;
+      padding: 12px 18px; border-bottom: 1px solid var(--border);
+      font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-soft);
+    }
+    .turn .bar .live { color: var(--green); }
+    .turn .chat { padding: 20px 18px; display: flex; flex-direction: column; gap: 12px; }
+    .turn .line { max-width: 85%; padding: 10px 14px; border-radius: 14px; font-size: 14.5px; }
+    .turn .line .who { display: block; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
+    .turn .line.customer { align-self: flex-end; background: #1c3f63; border-bottom-right-radius: 4px; }
+    .turn .line.customer .who { color: #9ec5ee; }
+    .turn .line.avatar { align-self: flex-start; background: rgba(201, 155, 255, 0.12); border: 1px solid rgba(201, 155, 255, 0.25); border-bottom-left-radius: 4px; }
+    .turn .line.avatar .who { color: var(--purple); }
+    .turn .line.action { align-self: flex-start; background: rgba(77, 163, 255, 0.1); border: 1px dashed rgba(77, 163, 255, 0.4); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; color: #a9cdf3; }
+    .turn .line.action .who { color: var(--blue); }
+
+    footer {
+      margin-top: 40px; padding: 26px 0 40px; border-top: 1px solid var(--border);
+      color: var(--text-soft); font-size: 13px;
+      display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+    }
+    footer .spacer { flex: 1; }
+    footer a { color: var(--text-soft); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <span class="brand"><span class="mark">🧑</span> Webfuse <span class="x">×</span> Realtime Avatar</span>
+      <span class="spacer"></span>
+      <a class="lnk" href="demo.html">Live demo</a>
+      <a class="lnk" href="https://github.com/vipin-surfly/webfuse-realtimeavatar">GitHub</a>
+    </nav>
+
+    <header class="hero">
+      <span class="eyebrow"><span class="pip"></span> The avatar with hands</span>
+      <h1>Your AI character can <span class="rta">talk</span>.<br>Now she can <span class="wf">drive the browser</span> too.</h1>
+      <p class="lede">
+        Realtime Avatar puts a live, second-resolution AI character on a voice or video call —
+        created from one portrait, full-duplex, with room for your own tools mid-conversation.
+        Webfuse puts that character <b>inside the shared browser session</b> your customer is
+        already watching. She talks, she listens — and when the moment comes, she
+        <b>navigates, clicks and types while everyone watches</b>.
+      </p>
+      <div class="ctas">
+        <a class="btn primary" href="demo.html">Try the live demo</a>
+        <a class="btn ghost" href="https://github.com/vipin-surfly/webfuse-realtimeavatar">Install the extension</a>
+      </div>
+    </header>
+
+    <section>
+      <h2 class="sec">The body plan</h2>
+      <p class="secsub">One brain, four senses — two products, zero new infrastructure.</p>
+
+      <div class="brain">
+        <span class="icon">🧠</span>
+        <div>
+          <h3>The conversation — Realtime Avatar</h3>
+          <p>Full-duplex voice and video: interrupt her mid-sentence, she acknowledges it in character; end-of-turn is judged by what you said, not how long you paused. Turn-taking, the reply, and the face are hers.</p>
+        </div>
+        <span class="tag">realtimeavatar.ai</span>
+      </div>
+
+      <div class="senses">
+        <div class="sense-col rta">
+          <div class="colhead"><i></i> Face &amp; voice</div>
+          <div class="sense">
+            <span class="icon">🗣️</span>
+            <div>
+              <h3>She speaks</h3>
+              <p>A live avatar streamed over LiveKit — 300 ms to speech, lips clocked to the audio, one portrait is the whole character.</p>
+              <span class="tech">Realtime Avatar</span>
+            </div>
+          </div>
+          <div class="sense">
+            <span class="icon">👁️</span>
+            <div>
+              <h3>She appears</h3>
+              <p>Video or voice-only mode, idle loop and listening reactions generated from the same portrait — metered by the second.</p>
+              <span class="tech">Realtime Avatar</span>
+            </div>
+          </div>
+        </div>
+        <div class="sense-col wf">
+          <div class="colhead"><i></i> Eyes &amp; hands</div>
+          <div class="sense">
+            <span class="icon">🖱️</span>
+            <div>
+              <h3>She acts</h3>
+              <p>Her client tools call the Webfuse session APIs — the co-browsed page moves for <b>every participant</b> while she narrates each step.</p>
+              <span class="tech">Webfuse</span>
+            </div>
+          </div>
+          <div class="sense">
+            <span class="icon">🤝</span>
+            <div>
+              <h3>Everyone watches</h3>
+              <p>Shared sessions mean the customer audits the agent as it works. A human can join later and take over exactly where she stopped.</p>
+              <span class="tech">Webfuse</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="sec">One turn of the conversation</h2>
+      <p class="secsub">The moment a voice agent stops being a navigation manual.</p>
+      <div class="turn">
+        <div class="bar"><span class="live">● live</span> shared session · co-browsing booking.com</div>
+        <div class="chat">
+          <div class="line avatar"><span class="who">avatar</span>Hi! I see we're on Booking.com together. Where would you like to go, and for which dates?</div>
+          <div class="line customer"><span class="who">customer</span>Amsterdam, next Friday to Monday, for two.</div>
+          <div class="line avatar"><span class="who">avatar</span>Amsterdam, Friday to Monday, two travelers. On it — opening the Amsterdam stays page in our shared browser.</div>
+          <div class="line action"><span class="who">tool · navigate_to_website</span>webfuseSession.relocate("https://booking.com/searchresults…amsterdam") → every participant's page moves</div>
+          <div class="line avatar"><span class="who">avatar</span>Here are the Amsterdam stays for your dates — the top pick is a 9.2-rated canal hotel. Want me to open it?</div>
+          <div class="line customer"><span class="who">customer</span>Yes.</div>
+          <div class="line avatar"><span class="who">avatar</span>Opening it now — everyone watching sees the same page. Anything else?</div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>Webfuse × Realtime Avatar POC</span>
+      <span class="spacer"></span>
+      <a href="demo.html">Demo</a> ·
+      <a href="https://realtimeavatar.ai">realtimeavatar.ai</a> ·
+      <a href="https://webfuse.com">webfuse.com</a> ·
+      <a href="https://github.com/vipin-surfly/webfuse-realtimeavatar">GitHub</a>
+    </footer>
+  </div>
+</body>
+</html>

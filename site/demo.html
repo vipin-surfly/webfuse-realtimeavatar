@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live demo — Webfuse × Realtime Avatar</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230d1220'/><circle cx='16' cy='12' r='5' fill='%23e8b4ff'/><path d='M7 26c2-5 6-7 9-7s7 2 9 7' fill='%234da3ff'/></svg>">
+  <style>
+    :root {
+      --bg: #0b0f1a; --card: #0f1626; --border: #1e2a3f;
+      --text: #e8edf5; --text-soft: #8b96a8;
+      --purple: #c99bff; --blue: #4da3ff; --green: #2ee6a8; --err: #ff8a80;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.6;
+      min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+      padding: 24px 18px 48px;
+    }
+    header { width: 100%; max-width: 720px; display: flex; align-items: center; gap: 10px; }
+    header .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-soft); }
+    header .dot.live { background: var(--green); box-shadow: 0 0 8px rgba(46,230,168,.8); }
+    header .dot.err { background: var(--err); }
+    header h1 { font-size: 16px; font-weight: 800; flex: 1; }
+    header a { color: var(--text-soft); font-size: 13px; text-decoration: none; font-weight: 600; }
+    #apiNote { width: 100%; max-width: 720px; color: var(--text-soft); font-size: 12px; margin-top: 6px; }
+    #apiNote code { color: var(--blue); font-size: 11.5px; }
+
+    #stage {
+      position: relative; width: 100%; max-width: 720px; aspect-ratio: 16 / 10;
+      margin-top: 18px; border-radius: 18px; overflow: hidden;
+      background: #05070c; border: 1px solid var(--border);
+    }
+    #stage video, #stage img {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #05070c;
+    }
+    #poster { z-index: 1; } #idleTrack { z-index: 2; } #liveTrack { z-index: 3; visibility: hidden; }
+    #overlay {
+      position: absolute; inset: 0; z-index: 4;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 16px; background: rgba(5,7,12,0.55); backdrop-filter: blur(2px);
+    }
+    #overlay[hidden] { display: none; }
+    #call {
+      width: 92px; height: 92px; border-radius: 50%; border: none;
+      background: var(--purple); color: #1c0b2e; cursor: pointer; font-weight: 800;
+      box-shadow: 0 8px 26px rgba(201,155,255,.35); transition: transform .1s ease;
+    }
+    #call:hover { transform: scale(1.05); }
+    #call:disabled { opacity: .6; cursor: default; transform: none; }
+    #hint { color: #dbe4f0; font-size: 13.5px; text-align: center; max-width: 460px; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+    #err { color: var(--err); font-size: 13px; text-align: center; max-width: 460px; display: none; }
+
+    #log {
+      width: 100%; max-width: 720px; margin-top: 14px;
+      border: 1px solid var(--border); border-radius: 14px; background: var(--card);
+      padding: 14px 16px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px;
+      min-height: 84px; color: var(--text-soft); display: flex; flex-direction: column; gap: 6px;
+    }
+    #log .head { font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: 11px; }
+    #log .tool { color: var(--blue); }
+    #log .ok { color: var(--green); }
+    #log .bad { color: var(--err); }
+    #log a { color: var(--purple); }
+    #log .empty { color: var(--text-soft); font-style: italic; }
+
+    footer { margin-top: 22px; color: var(--text-soft); font-size: 12.5px; max-width: 720px; text-align: center; }
+    footer a { color: var(--text-soft); }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="dot" id="dot"></span>
+    <h1>Realtime Avatar — live demo</h1>
+    <span id="status">Ready</span>
+    <a href="index.html">← back</a>
+  </header>
+  <p id="apiNote">Mint endpoint: <code id="apiUrl"></code></p>
+
+  <div id="stage">
+    <img id="poster" alt="">
+    <video id="idleTrack" muted playsinline loop autoplay></video>
+    <video id="liveTrack" playsinline></video>
+    <audio id="remoteAudio" autoplay playsinline></audio>
+    <div id="overlay">
+      <button id="call">Call</button>
+      <p id="hint">One click and she is live. Talk to her — and ask her to
+        <i>open a website</i>: that's the tool plane this POC wires into Webfuse
+        (here it opens a tab; in a session it moves the shared browser).</p>
+      <p id="err"></p>
+    </div>
+  </div>
+
+  <div id="log">
+    <span class="head">tool plane</span>
+    <span class="empty" id="logEmpty">Her tool calls will appear here.</span>
+  </div>
+
+  <footer>
+    She is minted through the server in this repo (the API key stays server-side) and rendered
+    with the vendored <code>realtime-avatar</code> SDK + livekit-client.
+    In the Webfuse extension the same tools call <code>webfuseSession.relocate()</code> instead of
+    <code>window.open()</code> — the page moves for every participant.
+  </footer>
+
+  <script type="module">
+    // A silent page is the worst failure mode: surface everything.
+    const surface = (msg) => {
+      const el = document.getElementById("err");
+      el.style.display = "block";
+      el.textContent = msg;
+    };
+    window.addEventListener("error", (e) => surface(`Script error: ${e.message}`));
+    window.addEventListener("unhandledrejection", (e) => surface(`Unhandled error: ${e.reason?.message || e.reason}`));
+
+    // Load the vendored SDK dynamically so a load failure is VISIBLE,
+    // not a dead button.
+    let SDK;
+    try {
+      SDK = await import("./vendor/avatar-sdk.mjs");
+    } catch (e) {
+      surface(`The vendored SDK failed to load: ${e.message} — hard-refresh (Ctrl+Shift+R) and check the console (F12).`);
+      throw e;
+    }
+    const {
+      Room, RoomEvent, Track,
+      attachAvatarTools, ToolRegistrationError,
+      prepareAvatarRoom, attachBoomerangPlayback, checkVideoSupport, enableMicrophone,
+    } = SDK;
+
+    const params = new URLSearchParams(location.search);
+    // Same-origin works when server.js serves this page; on static hosting
+    // point at your hosted mint server:  demo.html?api=https://your-host/api/session
+    const SESSION_API_URL = params.get("api") || "/api/session";
+    const AVATAR_ID = params.get("avatar") || "seed-ada-kinetic";
+    const IDLE_VIDEO_URL = "https://realtimeavatar.ai/api/assets/public/characters/ada-kinetic/idle-10s.mp4";
+    const POSTER_URL = "https://realtimeavatar.ai/api/assets/public/characters/ada-kinetic/portrait.png";
+
+    const $ = (id) => document.getElementById(id);
+    const dot = $("dot"), statusEl = $("status"), overlay = $("overlay"), callBtn = $("call"),
+      errBox = $("err"), posterEl = $("poster"), idleEl = $("idleTrack"), liveEl = $("liveTrack"),
+      logEl = $("log"), logEmpty = $("logEmpty");
+    $("apiUrl").textContent = SESSION_API_URL;
+
+    let running = false, room = null, boomerang = null, sessionId = null;
+
+    const setStatus = (t, cls) => { statusEl.textContent = t; dot.className = "dot" + (cls ? " " + cls : ""); };
+    const showError = (m) => { errBox.style.display = "block"; errBox.textContent = m; };
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    function logTool(html, cls = "tool") {
+      logEmpty?.remove();
+      const s = document.createElement("span");
+      s.className = cls; s.innerHTML = html; logEl.appendChild(s);
+    }
+
+    // In this STANDALONE page the tools act on the demo itself. In the
+    // Webfuse extension, the same two tools call browser.webfuseSession.*
+    // so the shared page moves for every participant.
+    const TOOLS = {
+      navigate_to_website: {
+        description: "Navigate to a URL. Use whenever the user asks to go to, open or visit a website or page.",
+        parameters: {
+          type: "object",
+          properties: { url: { type: "string", description: "The URL to open; https:// is added automatically if missing" } },
+          required: ["url"],
+        },
+        execute: async ({ url }) => {
+          let target = String(url || "").trim();
+          if (!target) return { ok: false, error: "no url given" };
+          if (!/^https?:\/\//i.test(target)) target = "https://" + target;
+          const w = window.open(target, "_blank");
+          if (!w) {
+            logTool(`navigate_to_website(${target}) — popup blocked, <a href="${target}" target="_blank" rel="noopener">open manually</a>`);
+          } else {
+            logTool(`navigate_to_website(${target}) → opened`);
+          }
+          return { ok: true, url: target };
+        },
+      },
+      get_current_page: {
+        description: "Get the URL and title of the current page.",
+        parameters: { type: "object", properties: {} },
+        execute: async () => ({ url: location.href, title: document.title }),
+      },
+    };
+
+    async function mintCall() {
+      const body = { avatarId: AVATAR_ID };
+      for (let attempt = 0; attempt < 30; attempt++) {
+        const res = await fetch(SESSION_API_URL, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const text = await res.text();
+        let j = {}; try { j = JSON.parse(text); } catch {}
+        if (res.status === 429 && j.queue_ticket_id) {
+          body.queueTicketId = j.queue_ticket_id;
+          setStatus(`In line — position ${j.queue_position ?? "…"}`);
+          await sleep(Math.min(Number(j.recommended_retry_ms) || 3000, 10000));
+          continue;
+        }
+        if (!res.ok) throw new Error(j.error || j.message || `HTTP ${res.status}`);
+        if (!j.livekit_url || !j.participant_token) {
+          throw new Error("No LiveKit grant in the mint response — is the endpoint relaying the platform response verbatim?");
+        }
+        return j;
+      }
+      throw new Error("Still in line — try again later.");
+    }
+
+    async function start() {
+      callBtn.disabled = true; errBox.style.display = "none";
+      try {
+        const vs = checkVideoSupport();
+        if (!vs.supported) { showError(`Video will not play here: ${vs.message}`); setStatus("No video", "err"); return; }
+        setStatus("Minting session…");
+        const grant = await mintCall();
+        sessionId = grant.session_id || null;
+
+        setStatus("Connecting…");
+        room = new Room();
+        prepareAvatarRoom(room);
+        room.on(RoomEvent.TrackSubscribed, (track) => {
+          if (track.kind === Track.Kind.Video) {
+            boomerang?.stop();
+            posterEl.style.display = "none"; idleEl.style.display = "none";
+            liveEl.style.visibility = "visible";
+            track.attach(liveEl);
+          } else if (track.kind === Track.Kind.Audio) {
+            // explicit element + play() — never rely on hidden auto-attach
+            const a = $("remoteAudio");
+            try { track.attach(a); } catch {}
+            a.play()?.catch(() => surface("Her audio was blocked — click anywhere on the page once and it should start."));
+          }
+        });
+        room.on(RoomEvent.Disconnected, () => { if (running) end("disconnected"); });
+        await room.connect(grant.livekit_url, grant.participant_token);
+
+        setStatus("Mic… — allow the microphone when the browser asks");
+        const mic = await enableMicrophone(room);
+        if (!mic.ok) { showError(`${mic.message} — ${mic.hint}`); setStatus("Mic blocked", "err"); await end("manual"); return; }
+
+        setStatus("Arming tools…");
+        const opts = {
+          onInvoke: (name, args) => logTool(`${name}(${JSON.stringify(args)})`),
+          onResult: (ev) => logTool(`→ ${ev.ok ? "ok" : "failed: " + (ev.error || "")}`, ev.ok ? "ok" : "bad"),
+        };
+        try {
+          const reg = await attachAvatarTools(room, TOOLS, opts);
+          if (reg.rejected.length) logTool(`tools rejected: ${reg.rejected.map((r) => r.name).join(", ")}`, "bad");
+          else logTool(`tools armed: ${reg.accepted.join(", ")}`, "ok");
+        } catch (e) {
+          if (e instanceof ToolRegistrationError && e.retryable) {
+            await sleep(2000);
+            await attachAvatarTools(room, TOOLS, opts);
+          } else logTool(`tool plane: ${e.message}`, "bad");
+        }
+
+        running = true;
+        overlay.hidden = true;
+        setStatus("Live — talk to her (and try “open wikipedia.org”)", "live");
+      } catch (e) {
+        showError(e.message || String(e));
+        await end("failed");
+        setStatus("Failed", "err");
+      } finally {
+        // the button ALWAYS comes back — a stuck-disabled Call button
+        // reads as "nothing happens" on the next click
+        callBtn.disabled = false;
+      }
+    }
+
+    async function end(reason) {
+      running = false;
+      try { await room?.disconnect(); } catch {}
+      room = null;
+      overlay.hidden = false;
+      liveEl.style.visibility = "hidden"; liveEl.srcObject = null;
+      posterEl.style.display = ""; idleEl.style.display = "";
+      if (IDLE_VIDEO_URL) boomerang = attachBoomerangPlayback(idleEl);
+      setStatus("Ended");
+    }
+
+    callBtn.addEventListener("click", () => { if (!running) start(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && running) end("manual"); });
+
+    posterEl.src = POSTER_URL;
+    idleEl.src = IDLE_VIDEO_URL;
+    boomerang = attachBoomerangPlayback(idleEl);
+  </script>
+</body>
+</html>

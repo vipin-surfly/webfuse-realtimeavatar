@@ -1,0 +1,18 @@
+{
+  "name": "webfuse-realtimeavatar",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Realtime Avatar for Webfuse sessions — a live AI avatar that drives the co-browsed page: demo site (GitHub Pages) + session-mint server + Webfuse extension",
+  "scripts": {
+    "start": "node server.js",
+    "build:vendor": "esbuild vendor-entry.mjs --bundle --format=esm --platform=browser --minify --define:global=globalThis --define:process.env={} --outfile=extension/vendor/avatar-sdk.mjs && mkdir -p site/vendor && cp extension/vendor/avatar-sdk.mjs site/vendor/avatar-sdk.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "livekit-client": "2.22.3",
+    "playwright-core": "1.65.1",
+    "realtime-avatar": "0.40.0",
+    "zod": "4.4.3"
+  }
+}
