@@ -1,9 +1,9 @@
 # Webfuse × Realtime Avatar — The Complete Guide
 
 This guide explains everything in this project: what it does, how every piece
-works, how to run, deploy and demo it, the bugs we hit while building it
-(each one cost real time — that section is why FDEs can trust this guide),
-and how to troubleshoot it.
+works, **the end-to-end setup runbook (portal + Studio + your machine, §6)**,
+how to demo it, the bugs we hit while building it (each one cost real time —
+that section is why FDEs can trust this guide), and how to troubleshoot it.
 
 ---
 
@@ -62,7 +62,7 @@ Three deliverables, plus an ops layer:
    ├── systemd --user: rta-ngrok.service     (ngrok http 3338)
    │     └── public https URL → localhost:3338   (a tunnel is REQUIRED:
    │         the session popup is https; Firefox blocks http://localhost
-   │         as mixed content. Bind a static domain — see §6.)
+   │         as mixed content. Bind a static domain — see §6.2.)
    └── .env: REALTIME_AVATAR_API_KEY (never leaves this machine)
 
    GitHub
@@ -98,6 +98,10 @@ Your server decides **who may call and what the character knows** (the mint:
 `instructions`, `max_session_seconds`, `capabilities`); the browser renders
 (the vendored SDK: connect, mic, video surface, tool registration). The API
 key never reaches the browser — the popup only ever knows the mint URL.
+**There is nothing to configure on the Realtime Avatar portal beyond the key
+and the character** — no prompt settings, no webhooks for this POC; the
+persona lives in `server.js` (`AVATAR_INSTRUCTIONS` / `AVATAR_INITIAL_SAY`
+env overrides) and travels with every mint.
 
 ### 3.2 The grant is sacred
 
@@ -239,8 +243,6 @@ webfuse-realtimeavatar/
 │   ├── vendor/avatar-sdk.mjs  the same vendored SDK bundle
 │   └── README.md
 ├── start-demo.sh              one command: restart server + tunnel, print SESSION_API_URL
-├── rta-server.service / rta-ngrok.service (docs §6.2; installed under
-│                              ~/.config/systemd/user/ — not in this repo)
 ├── vendor-entry.mjs           the SDK import surface (npm run build:vendor)
 ├── repro-session.mjs          headless harness: full call, audio pipeline probe
 ├── repro-final.mjs            headless harness: relocate proof in a live session
@@ -255,94 +257,201 @@ optionally `NGROK_DOMAIN`, `AVATAR_ID` to lock the avatar, `MAX_SESSION_SECONDS`
 · extension settings in Studio (`SESSION_API_URL`, `AVATAR_ID`, `IDLE_VIDEO_URL`,
 `POSTER_URL`) · nothing secret ever in the browser.
 
-## 6. Running and deploying
+## 6. The end-to-end setup runbook
 
-### 6.1 Local, first run
+Three parties provide one thing each. Total time: **~30 minutes**.
 
-```bash
-cp .env.example .env     # paste your key (sandbox: ~480 credits once; one
-                         # credit = one second on air; an avatar is ~$3 extra)
-npm install --legacy-peer-deps
-node server.js           # → http://localhost:3338 (demo at /demo.html)
-```
+| Party | Provides | Where |
+|---|---|---|
+| Realtime Avatar portal | API key + a callable avatar (+ credits) | §6.1 (~5–10 min) |
+| Your machine | This repo: mint server + tunnel, as services | §6.2 (~10 min) |
+| Webfuse Studio | A Space with a start page + the extension + 4 settings | §6.3 (~5–10 min) |
 
-`localhost` is a secure context, so getUserMedia works. Test the mint:
-`curl -X POST localhost:3338/api/session -H 'content-type: application/json' -d '{}'`
-(that mints a real call — see §7 bug 4 before scripting it).
+### 6.1 Realtime Avatar portal — key, avatar, credits
 
-### 6.2 The ops layer: tunnel + services (do this once)
+Everything for this POC is done in three portal pages. There is **no other
+portal-side configuration** — no prompt settings, no webhooks, no app to
+create: the character's brain and persona are set at mint time by *your*
+server (§3.1).
 
-The Space's popup is https, so the mint server needs a **public https URL**:
-Firefox blocks `http://localhost` as mixed content (Chrome tolerates it —
-don't rely on that). ngrok with a **static domain** is the FDE demo path:
+1. **Account** — sign up at
+   [realtimeavatar.ai/signup](https://realtimeavatar.ai/signup) (no card).
+   The sandbox grants **480 credits once**: one credit = one second on air,
+   so that is ~8 minutes of talk time total — or your first avatar plus
+   ~2 minutes of calls. A $9 Starter plan (120 min/month) is the sane
+   upgrade once you demo regularly.
+2. **API key** — [Settings → API
+   keys](https://realtimeavatar.ai/platform/settings#api-keys) → **Create
+   API key** → name it (e.g. "webfuse-poc") → **copy it immediately**: the
+   list stays masked, and only workspace owners/admins can re-copy a key
+   while it is active and unexpired. The default permissions work for this
+   POC (the mint needs `realtime:write`; the avatar/credit relays need
+   `avatars:read` and `credits:read` — the default key carries all of
+   them). This key is the only secret in the whole system: it goes into
+   `.env` on your machine and nowhere else.
+3. **Avatar** — pick one of two lanes:
+   - **Public example avatar (fastest)**: use a seed id like
+     `seed-rin-ashfall` or `seed-ada-kinetic`. Nothing to create; they are
+     callable immediately and serve their own public idle/poster assets
+     (§6.3 step 4).
+   - **Your own character (~2 min, ~$3 beyond plan quota)**: [Avatars
+     page](https://realtimeavatar.ai/platform/avatars) → create from **one
+     frontal portrait** (jpeg/png/webp, ≤ 8 MB, good lighting — every
+     frame of video is generated from that single photo). Optionally give
+     a `voice.auto_description` ("warm, mid-pitch, cheerful") and a
+     `motionPrompt` to art-direct the idle loop. Creation is
+     asynchronous: the row sits in `preprocessing` for a minute or two
+     and only then becomes `ready` — **only ready avatars are callable**
+     (before that the mint answers `409 avatar_not_ready`; stream-only
+     rows answer `avatar_not_callable`). You get an `ava_…` id.
+4. **The idle + poster pair** — her idle clip and still portrait, which the
+   panel shows before/around the call. **Copy the pair that belongs to
+   your avatar — the filenames are not a scheme** (rin-ashfall's files say
+   `idle-10s.mp4`/`portrait.png` under `characters/rin-ashfall/`, ada-kinetic's
+   differ). For your own avatar, find them on the avatar's clips (or probe
+   `…/api/assets/public/characters/<slug>/…`). For seeds, the pairs used
+   in this POC are in §6.3 step 4.
+5. **Sanity-check the key** (optional but cheap): `curl -H "Authorization:
+   Bearer $KEY" https://realtimeavatar.ai/api/v1/credits/balance` should
+   return your balance; `…/api/v1/avatars` your avatar list.
 
-1. Claim your free static domain (once):
-   [dashboard.ngrok.com/domains](https://dashboard.ngrok.com/domains)
-2. Put it in `.env`: `NGROK_DOMAIN=yourname.ngrok-free.app`
-3. Install the systemd user services (survive reboots; `Restart=always`):
+### 6.2 Your machine — repo, key, tunnel, services
 
-```bash
-mkdir -p ~/.config/systemd/user
-cat > ~/.config/systemd/user/rta-server.service <<'EOF'
-[Unit]
-Description=Realtime Avatar x Webfuse - mint server (server.js)
-After=network.target
-[Service]
-WorkingDirectory=<repo path>
-ExecStart=/usr/bin/node server.js
-Restart=always
-RestartSec=3
-[Install]
-WantedBy=default.target
-EOF
-cat > ~/.config/systemd/user/rta-ngrok.service <<'EOF'
-[Unit]
-Description=Realtime Avatar x Webfuse - ngrok tunnel
-After=network-online.target rta-server.service
-Wants=network-online.target rta-server.service
-[Service]
-ExecStart=/usr/local/bin/ngrok http 3338
-Restart=always
-RestartSec=5
-[Install]
-WantedBy=default.target
-EOF
-loginctl enable-linger $USER   # start at boot, before login (may need sudo)
-systemctl --user daemon-reload
-systemctl --user enable --now rta-server rta-ngrok
-```
+1. **Clone and install**:
+   ```bash
+   git clone https://github.com/vipin-surfly/webfuse-realtimeavatar.git
+   cd webfuse-realtimeavatar
+   npm install --legacy-peer-deps     # the peer conflict on optional
+                                      # react-native deps is expected
+   cp .env.example .env
+   ```
+2. **Put the key in `.env`** (from §6.1 step 2):
+   ```
+   REALTIME_AVATAR_API_KEY=<your key>
+   ```
+3. **Claim your ngrok static domain (one-time, ends URL churn forever)** —
+   a tunnel is *required*: the session popup runs on https and cannot fetch
+   `http://localhost` (Firefox blocks it as mixed content). Sign up at
+   ngrok.com (free), install the agent (`ngrok config add-authtoken …`),
+   and reserve your **one free static domain** at
+   [dashboard.ngrok.com/domains](https://dashboard.ngrok.com/domains) —
+   e.g. `yourname.ngrok-free.app`. Add it to `.env`:
+   ```
+   NGROK_DOMAIN=yourname.ngrok-free.app
+   ```
+   Without this, every reboot mints a new random tunnel URL and the Studio
+   setting goes stale — the single most recurring failure of this POC
+   (§7, bug 9).
+4. **Install the systemd user services** (auto-start on boot, restart on
+   crash; alternatively run `./start-demo.sh` manually whenever needed):
+   ```bash
+   mkdir -p ~/.config/systemd/user
+   cat > ~/.config/systemd/user/rta-server.service <<'EOF'
+   [Unit]
+   Description=Realtime Avatar x Webfuse - mint server (server.js)
+   After=network.target
+   [Service]
+   WorkingDirectory=<absolute path to the repo>
+   ExecStart=/usr/bin/node server.js
+   Restart=always
+   RestartSec=3
+   [Install]
+   WantedBy=default.target
+   EOF
+   cat > ~/.config/systemd/user/rta-ngrok.service <<'EOF'
+   [Unit]
+   Description=Realtime Avatar x Webfuse - ngrok tunnel
+   After=network-online.target rta-server.service
+   Wants=network-online.target rta-server.service
+   [Service]
+   ExecStart=/usr/local/bin/ngrok http 3338 --domain yourname.ngrok-free.app
+   Restart=always
+   RestartSec=5
+   [Install]
+   WantedBy=default.target
+   EOF
+   loginctl enable-linger $USER    # start at boot, before login (may need sudo)
+   systemctl --user daemon-reload
+   systemctl --user enable --now rta-server rta-ngrok
+   ```
+   (`start-demo.sh` binds `NGROK_DOMAIN` from `.env` automatically if you
+   prefer manual starts.)
+5. **Verify this half**:
+   ```bash
+   ./start-demo.sh        # or: systemctl --user status rta-server rta-ngrok
+   curl http://localhost:3338/api/credits     # your RTA balance, via the server
+   curl -X POST https://yourname.ngrok-free.app/api/session \
+        -H 'content-type: application/json' -d '{}'     # 402/500-ish is fine —
+   ```
+   The last curl MINTS a real call if the key works (an empty avatarId
+   falls back to the default avatar) — expect either a grant JSON or a
+   labeled error; both prove the chain. Don't script it (§7, bug 4).
 
-(Once `NGROK_DOMAIN` is set, put `--domain "$DOMAIN"` on the ngrok unit's
-ExecStart — or just run `./start-demo.sh`, which binds it automatically.)
-`./start-demo.sh` on its own restarts anything not running and prints the
-SESSION_API_URL to set in Studio.
+### 6.3 Webfuse Studio — Space, start page, extension, settings
 
-**Without the static domain**, every reboot mints a new random tunnel URL
-and the Studio setting goes stale — the single most recurring failure of
-this whole POC (§7, bug 8).
+1. **Create the Space** — Webfuse Studio → Spaces → new Space, type
+   **meeting** (so several participants co-browse: customer + you + a
+   human agent), members-only. Note its link (`https://webfu.se/+yourspace/`).
+2. **Set the start page** — Space settings → startup page →
+   `https://www.booking.com/` (full URL **with scheme**). This matters
+   beyond aesthetics: a session with no open tab has nothing for her to
+   relocate (§7, bug 5). Any real customer site works as the stage.
+3. **Install the extension** — two ways:
+   - **From this repository (recommended)**: Studio → Space → Extensions →
+     install from repository `vipin-surfly/webfuse-realtimeavatar`, ref
+     **`extension`**. (The repo must be **public** — Webfuse's importer
+     reads it anonymously; a workflow mirrors `extension/` to that branch
+     on every push, because the importer needs `manifest.json` at the
+     ref's root.) With this, future updates flow on `git push` — no
+     re-uploads.
+   - **Zip upload (fast iteration)**: `cd extension && zip -r ../ext.zip .`
+     → Studio → Extensions → upload. **Bump the version in
+     `manifest.json` on every change** — it's the only way to tell which
+     build is live (§3.8), and a settings edit bumps `updated_at` and can
+     disguise a stale zip (§7, bug 7).
+4. **Configure the four extension settings** (Studio → Space → Extensions
+   → the extension → settings):
+   | Setting | Value | Where it comes from |
+   |---|---|---|
+   | `SESSION_API_URL` | `https://yourname.ngrok-free.app/api/session` | §6.2 — your tunnel + `/api/session` |
+   | `AVATAR_ID` | `seed-ada-kinetic` (or your `ava_…`) | §6.1 step 3 |
+   | `IDLE_VIDEO_URL` | `https://realtimeavatar.ai/api/assets/public/characters/ada-kinetic/idle-10s.mp4` | §6.1 step 4 — **this avatar's** idle clip |
+   | `POSTER_URL` | `https://realtimeavatar.ai/api/assets/public/characters/ada-kinetic/portrait.png` | §6.1 step 4 — **this avatar's** portrait |
+   **Gotcha:** settings are read when a session **starts**. A session that
+   was already open keeps the old values — close it and open a fresh one
+   after every settings change.
+5. **Optional, for testing**: enable *allow opening URLs from query
+   parameter* in the Space's session settings — then session links can
+   carry `?url=https://any-site/` to start on any page (handy for demos on
+   customer sites without touching the start page).
 
-### 6.3 The Webfuse Space (once)
+### 6.4 First test — verify each layer in order
 
-1. Studio → create a meeting Space (e.g. "Realtime Avatar POC"), set its
-   start page (we used booking.com; any real customer site works).
-2. Extensions → install **from this repository**, ref `extension` (the
-   workflow mirrors `extension/` to that branch on every push — the
-   importer needs `manifest.json` at the ref's root and a **public**
-   repo), or zip `extension/` and upload.
-3. Settings: `SESSION_API_URL` = your tunnel's `/api/session`;
-   `AVATAR_ID` (a public seed like `seed-ada-kinetic`, or your own `ava_…`);
-   `IDLE_VIDEO_URL` + `POSTER_URL` = that avatar's pair (probe, don't
-   derive — §4.2).
-4. Open the space link → the panel floats on every page. **Settings are
-   read at session start** — a session opened before a settings change
-   keeps the old values; start a fresh session after changing them.
+1. `./start-demo.sh` → both services green, URL printed.
+2. **Local, no Webfuse**: open `http://localhost:3338/demo.html` → **Call**
+   → allow the mic → she greets and you can talk. Say *"open wikipedia.org"*
+   — the tool log shows the call fire. (This proves key, mint, grant, room,
+   mic, video and the tool plane before Webfuse enters the picture.)
+3. **In the Space**: open the Space link → session starts on the start
+   page, the avatar panel floats bottom-right → **Call** → allow the mic
+   (the prompt is for the session origin — a different permission than
+   localhost, the browser will ask again) → she greets with the travel
+   opener.
+4. Say *"take me to the flight deals page"* → the status flashes
+   `Acting: navigate_to_website…`, the page moves, she confirms aloud.
+5. **The money shot**: open the same session link in a second window and
+   repeat — both views move together while she narrates.
+6. **End** the call when done (frees the slot; credits stop).
 
-### 6.4 The pages
+If any step fails, find the symptom in §8 — every failure we hit during
+this build has a row.
+
+### 6.5 The pages (optional)
 
 Push to `main` → Pages publishes `site/`. On Pages there is no backend, so
 `demo.html` needs a hosted mint server: `demo.html?api=https://your-host/api/session`.
 
-### 6.5 Production hardening (beyond the POC)
+### 6.6 Production hardening (beyond the POC)
 
 Host `server.js` on any HTTPS host with the key in its environment (the
 tunnel is a demo tool); tighten CORS from `*` to your site + the Webfuse
@@ -412,7 +521,7 @@ and did.
    mints against a dead endpoint. Firefox reports it as a bare
    `NetworkError`, Chrome as "Failed to fetch". Fix, in order of
    durability: `start-demo.sh` (one command, prints the URL), systemd
-   services (auto-restart, survive reboots — both in §6.2), and the
+   services (auto-restart, survive reboots — §6.2), and the
    **static ngrok domain** (same URL forever; without it, budget one
    Studio edit per reboot).
 
@@ -420,24 +529,25 @@ and did.
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| "No SESSION_API_URL configured" | extension settings empty | Studio → Space → Extensions → settings |
+| "No SESSION_API_URL configured" | extension settings empty | Studio → Space → Extensions → settings (§6.3 step 4) |
 | Clicking Call does nothing at all | script/module failed to load, or button stuck disabled (pre-0.2.0) | hard-refresh; check the red error text; verify version in Studio |
 | Mint endpoint said no: HTTP 401/403 | bad API key on server.js | check `.env` / key scopes (`realtime:write` needed) |
 | Mint 402 | out of credits / spend limit | `GET /api/credits`; sandbox = one-time credits |
-| Mint 409 `avatar_not_ready` | avatar still preprocessing | poll `GET /api/avatars` until `status: "ready"` |
+| Mint 409 `avatar_not_ready` | avatar still preprocessing | poll `GET /api/avatars` until `status: "ready"` (§6.1 step 3) |
 | Mint 409 `avatar_not_callable` | stream-only host (no idle loop) | call an avatar whose row has an idle loop |
 | Sits in "connecting" forever | grant was wrapped/reshaped in transit | server must relay the platform body VERBATIM |
 | Stuck "In line" forever | retrying without the ticket | the queue loop must resend `queueTicketId` every attempt |
-| `NetworkError` / "Failed to fetch" on mint | tunnel URL is stale (reboot) or server down | `./start-demo.sh`; set SESSION_API_URL to the URL it prints; bind a static domain |
+| `NetworkError` / "Failed to fetch" on mint | tunnel URL is stale (reboot) or server down | `./start-demo.sh`; set SESSION_API_URL to the URL it prints; bind a static domain (§6.2 step 3) |
 | Firefox: "Cross-Origin Request Blocked" | mint URL is `http://` (mixed content) | use the https tunnel URL |
 | Panel says "No SESSION_API_URL configured" after a settings edit | settings are read at session start | close the session, start a fresh one |
 | She is silent (video fine) | autoplay blocked the audio element | click once inside the panel; if a red message appears, follow it; verify v0.2.0+ in Studio |
 | Mic never prompts / "Mic blocked" | permission denied for the extensions origin | allow the mic for the session origin, reload the session |
-| She says the tool failed / "no params" error | session has no open tab (no start page) | give the Space a start page or open a page first; relocate only moves an existing tab |
+| She says the tool failed / "no params" error | session has no open tab (no start page) | give the Space a start page (§6.3 step 2); relocate only moves an existing tab |
 | She never calls the tools | mint lacked `client_tools` | server.js must send `capabilities: ["client_tools"]` |
-| Changed avatar, panel shows the wrong idle clip | the idle/poster pair wasn't updated | slugs don't derive from ids — probe the pair per avatar (§4.2) |
+| Changed avatar, panel shows the wrong idle clip | the idle/poster pair wasn't updated | slugs don't derive from ids — copy the pair per avatar (§6.1 step 4) |
 | Extension imports fail from GitHub | repo private | the importer needs a public repo |
-| Pages site stale | workflow didn't run | Actions → re-run |
+| Pages site stale / 404 | workflow or Pages enablement | Actions → re-run; `configure-pages` needs `enablement: true` on a fresh repo |
+| Mint fails "after a while" in the Space | the mint server and/or tunnel died | `systemctl --user status rta-server rta-ngrok`; restart with `./start-demo.sh` |
 
 ## 9. Where to go next
 
