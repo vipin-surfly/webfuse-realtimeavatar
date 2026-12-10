@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The complete guide — Webfuse × Realtime Avatar</title>
+  <meta name="description" content="The complete FDE guide: Realtime Avatar portal setup, Webfuse Space configuration, the extension, the ops layer, bugs and troubleshooting.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230d1220'/><circle cx='16' cy='12' r='5' fill='%23e8b4ff'/><path d='M7 26c2-5 6-7 9-7s7 2 9 7' fill='%234da3ff'/></svg>">
+  <style>
+    :root {
+      --bg: #0b0f1a; --card: #0f1626; --border: #1e2a3f;
+      --text: #e8edf5; --soft: #8b96a8;
+      --purple: #c99bff; --blue: #4da3ff; --green: #2ee6a8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(1100px 500px at 85% -10%, rgba(201,155,255,0.06), transparent 60%),
+                  radial-gradient(900px 500px at -10% 10%, rgba(77,163,255,0.06), transparent 60%),
+                  var(--bg);
+      color: var(--text); line-height: 1.65; min-height: 100vh;
+    }
+    nav {
+      display: flex; align-items: center; gap: 12px;
+      max-width: 900px; margin: 0 auto; padding: 20px 22px 0;
+    }
+    nav .brand { font-weight: 800; }
+    nav .brand .x { color: var(--soft); font-weight: 500; }
+    nav .spacer { flex: 1; }
+    nav a { color: var(--soft); text-decoration: none; font-size: 13.5px; font-weight: 600; }
+    nav a:hover { color: var(--text); }
+    main { max-width: 900px; margin: 0 auto; padding: 18px 22px 80px; }
+    article { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 34px 38px; }
+    @media (max-width: 720px) { article { padding: 20px 18px; } }
+
+    h1 { font-size: clamp(24px, 4vw, 34px); letter-spacing: -0.02em; line-height: 1.2; margin-bottom: 10px; }
+    h2 { font-size: 21px; letter-spacing: -0.01em; margin: 42px 0 12px; padding-top: 18px; border-top: 1px solid var(--border); }
+    h2:first-of-type { border-top: none; }
+    h3 { font-size: 16.5px; color: var(--purple); margin: 26px 0 8px; }
+    h4 { font-size: 14.5px; margin: 20px 0 6px; }
+    p { margin: 10px 0; color: #cdd6e4; font-size: 15px; }
+    a { color: var(--blue); }
+    strong { color: var(--text); }
+    em { color: var(--soft); }
+    ul, ol { margin: 10px 0 10px 24px; }
+    li { margin: 6px 0; color: #cdd6e4; font-size: 15px; }
+    li > ul, li > ol { margin: 6px 0 0 18px; }
+    code {
+      font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px;
+      background: rgba(77,163,255,0.1); color: #a9cdf3;
+      padding: 1.5px 6px; border-radius: 6px; word-break: break-word;
+    }
+    pre {
+      background: #05070c; border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 18px; overflow-x: auto; margin: 14px 0;
+    }
+    pre code { background: none; color: #b9c7da; padding: 0; font-size: 12px; line-height: 1.55; }
+    table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 13.5px; display: block; overflow-x: auto; }
+    th, td { border: 1px solid var(--border); padding: 8px 12px; text-align: left; vertical-align: top; }
+    th { background: rgba(232,237,245,0.04); color: var(--text); white-space: nowrap; }
+    td { color: #cdd6e4; }
+    td code { white-space: nowrap; }
+    blockquote { border-left: 3px solid var(--purple); padding: 2px 0 2px 16px; margin: 14px 0; color: var(--soft); }
+    hr { border: none; border-top: 1px solid var(--border); margin: 30px 0; }
+    footer { text-align: center; color: var(--soft); font-size: 12.5px; padding: 0 22px 40px; }
+    footer a { color: var(--soft); }
+  </style>
+</head>
+<body>
+  <nav>
+    <span class="brand">Webfuse <span class="x">×</span> Realtime Avatar</span>
+    <span class="spacer"></span>
+    <a href="index.html">← landing</a>
+    <a href="demo.html">Live demo</a>
+    <a href="https://github.com/vipin-surfly/webfuse-realtimeavatar">GitHub</a>
+  </nav>
+  <main><article><h1>Webfuse × Realtime Avatar — The Complete Guide</h1>
+<p>This guide explains everything in this project: what it does, how every piece
+works, <strong>the end-to-end setup runbook (portal + Studio + your machine, §6)</strong>,
+how to demo it, the bugs we hit while building it (each one cost real time —
+that section is why FDEs can trust this guide), and how to troubleshoot it.</p>
+<hr>
+<h2>1. What this is</h2>
+<p>A POC that puts <strong>a live AI avatar with hands inside a Webfuse co-browsing
+session</strong>. The character (Realtime Avatar: a face and voice created from one
+portrait, full-duplex, metered by the second) talks with the customer <strong>and
+drives the shared browser</strong> — when she navigates, the page moves for every
+participant while she narrates.</p>
+<p>The demo scenario is a travel assistant on Booking.com: she opens by asking
+for destination and dates, then takes the session wherever the trip needs —
+stays, flights, deals — with the customer (and a human agent, if one joins)
+watching every move live.</p>
+<p>Three deliverables, plus an ops layer:</p>
+<ol>
+<li><strong>The pages</strong> (GitHub Pages):<ul>
+<li><code>site/index.html</code> — the landing page: the &quot;avatar with hands&quot; pitch —
+Realtime Avatar gives the face and voice, Webfuse gives the eyes and
+hands, around the conversation your product already owns.</li>
+<li><code>site/demo.html</code> — the standalone live demo: one click, a real avatar
+call (voice + video), with the client tool plane wired so
+<em>&quot;open wikipedia.org&quot;</em> visibly becomes a tool call. No Webfuse needed.</li>
+</ul>
+</li>
+<li><strong>The session-mint server</strong> (<code>server.js</code>) — zero-dependency, holds the
+Realtime Avatar API key, mints calls with the client-tool capability,
+relays the grant verbatim, releases slots, and carries the character&#39;s
+prompt (the travel persona lives here, server-side, as it must).</li>
+<li><strong>The Webfuse extension</strong> (<code>extension/</code>) — the same avatar as a floating
+panel on <strong>every page of every session</strong> of a Space. Her client tools
+call <code>browser.webfuseSession.*</code>, so she navigates the co-browsed page.</li>
+<li><strong>The ops layer</strong> — <code>start-demo.sh</code> + two systemd user services
+(mint server + ngrok tunnel) that survive reboots, and an ngrok
+(static) domain that gives the tunnel a permanent URL.</li>
+</ol>
+<h2>2. The moving parts</h2>
+<pre><code>   Participant&#39;s browser (extension popup, floating over every session page)
+   ├── POST SESSION_API_URL {avatarId}            (server.js, via tunnel)
+   │     └── POST realtimeavatar.ai/api/v1/realtime/livekit/session
+   │           avatar_id, mode: &quot;avatar&quot;, instructions (travel persona),
+   │           max_session_seconds: 180, capabilities: [&quot;client_tools&quot;]
+   │           └── grant relayed VERBATIM: livekit_url, participant_token,
+   │               session_id, room_name, …  (429 + queue_ticket_id = queue)
+   ├── Room.connect(livekit_url, participant_token)   (vendored livekit-client)
+   ├── enableMicrophone(room)                    (participant-local mic)
+   ├── attachAvatarTools(room, { navigate_to_website, get_current_page })
+   │     └── she calls them mid-conversation (2.5 s deadline each)
+   └── navigate_to_website → browser.webfuseSession.relocate(url)
+         └── the co-browsed page moves for EVERY participant
+
+   Your machine (the FDE&#39;s laptop is fine)
+   ├── systemd --user: rta-server.service   (node server.js, port 3338)
+   ├── systemd --user: rta-ngrok.service     (ngrok http 3338)
+   │     └── public https URL → localhost:3338   (a tunnel is REQUIRED:
+   │         the session popup is https; Firefox blocks http://localhost
+   │         as mixed content. Bind a static domain — see §6.2.)
+   └── .env: REALTIME_AVATAR_API_KEY (never leaves this machine)
+
+   GitHub
+   ├── repo  vipin-surfly/webfuse-realtimeavatar (public — Webfuse imports
+   │         from it, Pages serves the site)
+   ├── Pages publishes site/ on every push to main
+   └── extension/ folder → mirrored to the `extension` branch → installed
+       on the Space (manifest.json must sit at the ref&#39;s root)
+
+   Webfuse
+   ├── Space       &quot;Realtime Avatar POC&quot; (meeting) — start page: booking.com
+   ├── Extension   &quot;Realtime Avatar for Webfuse&quot; — floats the popup
+   │               settings: SESSION_API_URL, AVATAR_ID, IDLE_VIDEO_URL,
+   │               POSTER_URL (read at session START, not live)
+   └── Session     any website, co-browsed by N participants
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Piece</th>
+<th>Lives</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>site/</code></td>
+<td>GitHub Pages</td>
+<td>Landing page + standalone demo; one vendored SDK file, no frameworks</td>
+</tr>
+<tr>
+<td><code>server.js</code></td>
+<td>your machine (systemd)</td>
+<td>Mint + verbatim relay + release + avatars/credits relays + static; the ONLY place the API key lives</td>
+</tr>
+<tr>
+<td><code>extension/</code></td>
+<td>Webfuse Space</td>
+<td>Floating avatar panel; tool plane → <code>webfuseSession</code></td>
+</tr>
+<tr>
+<td><code>extension/vendor/avatar-sdk.mjs</code></td>
+<td>the extension</td>
+<td>livekit-client 2.22.3 + realtime-avatar 0.40.0 <code>/tools</code> + <code>/browser</code>, esbuild-bundled with browser-safety defines</td>
+</tr>
+<tr>
+<td><code>start-demo.sh</code> + systemd units</td>
+<td>your machine</td>
+<td>One-command / automatic restart of server + tunnel</td>
+</tr>
+<tr>
+<td>Realtime Avatar</td>
+<td>cloud</td>
+<td>The call: STT → LLM → voice → video over LiveKit, metered by the second</td>
+</tr>
+<tr>
+<td>Webfuse</td>
+<td>cloud</td>
+<td>Spaces, sessions, extensions, the co-browsed page she drives</td>
+</tr>
+</tbody></table>
+<h2>3. Key concepts</h2>
+<h3>3.1 The two halves of a Realtime Avatar app</h3>
+<p>Your server decides <strong>who may call and what the character knows</strong> (the mint:
+<code>instructions</code>, <code>max_session_seconds</code>, <code>capabilities</code>); the browser renders
+(the vendored SDK: connect, mic, video surface, tool registration). The API
+key never reaches the browser — the popup only ever knows the mint URL.
+<strong>There is nothing to configure on the Realtime Avatar portal beyond the key
+and the character</strong> — no prompt settings, no webhooks for this POC; the
+persona lives in <code>server.js</code> (<code>AVATAR_INSTRUCTIONS</code> / <code>AVATAR_INITIAL_SAY</code>
+env overrides) and travels with every mint.</p>
+<h3>3.2 The grant is sacred</h3>
+<p>The mint&#39;s response is handed to the LiveKit room <strong>byte-for-byte</strong> — the SDK
+hands the body through unvalidated, so a wrapped or reshaped grant never
+connects (it sits in <code>connecting</code> with no error). <code>server.js</code> relays the
+upstream body verbatim; the popup validates only that <code>livekit_url</code> and
+<code>participant_token</code> exist before connecting.</p>
+<h3>3.3 The wire is snake_case and strict (on this route)</h3>
+<p><code>POST /v1/realtime/livekit/session</code> takes snake_case and rejects unknown or
+mis-cased keys (422). SDK names ≠ wire names: <code>clientTools</code> →
+<code>capabilities: [&quot;client_tools&quot;]</code>, <code>context</code> → <code>initial_context</code>, <code>maxSeconds</code>
+→ <code>max_session_seconds</code>, <code>metadata</code> → <code>client_metadata</code>. The REST resource
+endpoints (avatars, credits) are camelCase instead. Note: <code>capabilities</code> is
+documented in the Tool calling doc and is not (yet) in the published
+openapi.json — the doc is the authority.</p>
+<h3>3.4 The queue is not an error</h3>
+<p>A mint 429 whose body carries <code>queue_ticket_id</code> is a place in line. Relay it
+verbatim, show <code>queue_position</code>, and retry WITH the ticket after
+<code>recommended_retry_ms</code> — a retry without the ticket mints a fresh ticket and
+the position never advances. A 429 without a ticket (plan ceiling, rate
+limit) is forwarded as 503 so no client mistakes it for the queue.</p>
+<h3>3.5 Client tools: the hands</h3>
+<p>Opt in at mint (<code>capabilities: [&quot;client_tools&quot;]</code> — server policy), then
+declare tools in the page <strong>after</strong> the room connects:
+<code>attachAvatarTools(room, {name: {description, parameters, execute}})</code>. The
+manifest is registered over RPC; the name is the record key. Limits: ≤32
+tools, 12 KB manifest, <strong>2.5 s per call</strong> (TOOL_DEADLINE_MS), 8 KB results.
+Read <code>{accepted, rejected}</code> — a rejected schema is a tool she silently does
+not have. <code>ToolRegistrationError.retryable</code> covers the race where the agent
+has not armed its side yet (indistinguishable from an ungranted session — the
+reason a retry exists at all). Today&#39;s hands are navigation-only
+(<code>navigate_to_website</code>, <code>get_current_page</code>); click/type is the roadmap (§9).</p>
+<h3>3.6 Why LiveKit is in the bundle (and who pays for it)</h3>
+<p><code>livekit.cloud</code> is <strong>LiveKit Cloud</strong> — Realtime Avatar&#39;s own media
+infrastructure, not ours. The grant points at their project
+(<code>realtimeavatar-….livekit.cloud</code>, we were served from Frankfurt); her audio
+and video stream from it, your mic streams to it, and the tool RPC rides its
+data channels. We have no LiveKit account or keys — the <code>participant_token</code>
+is scoped to that one call, and it&#39;s inside their per-second rate. Our code
+imports <code>livekit-client</code> only because speaking WebRTC to their server
+requires a WebRTC client. Mental model: <em>Realtime Avatar = the character +
+brain + transport (LiveKit inside); Webfuse = eyes + hands.</em></p>
+<h3>3.7 The popup context (what the Webfuse extension API gives you)</h3>
+<p>The popup runs on Webfuse&#39;s <strong>extensions origin</strong>, in an iframe. Outbound
+fetch/WebSocket needs <code>host_permissions</code> (ours: <code>&lt;all_urls&gt;</code> — covers
+realtimeavatar.ai, whatever LiveKit host the grant points at, and your
+tunnel). Fetches to the mint server need CORS <code>*</code> from it. The
+<code>browser.webfuseSession</code> surface (probed live — see <code>repro-*.mjs</code> harnesses)
+includes tabs, control transfer, participants, <code>takeScreenshot</code>, chat, and
+<code>relocate(url, newTab=false)</code> (positional string — unchanged since the
+deepgram guide). <code>registerTool</code> &amp; co. are deprecated in favor of
+<code>webfuseSession.tools.*</code>.</p>
+<h3>3.8 Version discipline on the extension zip</h3>
+<p>Bump <code>extension/manifest.json</code> <code>version</code> on <strong>every</strong> change. Studio does
+not show you what&#39;s inside an uploaded zip, and a settings change bumps the
+extension&#39;s <code>updated_at</code> — which once masked a stale pre-fix zip for a whole
+debugging session (§7, bug 7). The version string is the only way to tell
+old from new; check it in Studio before debugging anything else.</p>
+<h3>3.9 The security model — every secret and where it lives</h3>
+<table>
+<thead>
+<tr>
+<th>Secret</th>
+<th>Where it lives</th>
+<th>Never touches</th>
+<th>Scope</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Realtime Avatar API key</td>
+<td><code>.env</code> on your machine (server.js only)</td>
+<td>any browser, the repo, Studio</td>
+<td>mints calls (<code>realtime:write</code>), reads avatars/credits</td>
+</tr>
+<tr>
+<td>ngrok authtoken</td>
+<td><code>~/.config/ngrok/</code></td>
+<td>the repo</td>
+<td>runs the tunnel</td>
+</tr>
+<tr>
+<td>ngrok static domain</td>
+<td><code>.env</code> + the systemd unit</td>
+<td>— (public by design)</td>
+<td>the stable URL of your mint server</td>
+</tr>
+<tr>
+<td>LiveKit <code>participant_token</code></td>
+<td>minted per call, relayed to the popup</td>
+<td>your storage</td>
+<td>joins ONE room as ONE participant, expires with the call</td>
+</tr>
+<tr>
+<td>Webfuse <code>ak_</code> key (future, §9)</td>
+<td>server.js env, when click/type ships</td>
+<td>any browser</td>
+<td>the Session MCP bridge</td>
+</tr>
+</tbody></table>
+<p>Trust boundary: the browser (popup, demo page) only ever holds public
+information — the mint URL, the avatar id, the idle/poster URLs, and one
+per-call room token. Everything that can spend money or act with authority
+stays server-side.</p>
+<h2>4. How the flows work</h2>
+<h3>4.1 A call, start to finish (popup or demo)</h3>
+<ol>
+<li><strong>Call</strong> → <code>checkVideoSupport()</code> (billed video; check before minting).</li>
+<li><code>POST /api/session {avatarId}</code> → queue loop if 429+ticket → grant.</li>
+<li><code>new Room()</code> + <code>prepareAvatarRoom(room)</code> (the SDK&#39;s receiver cushion —
+~0.5 s playout delay buys smooth 25 fps over the public internet).</li>
+<li><code>room.connect(grant.livekit_url, grant.participant_token)</code>.</li>
+<li><code>enableMicrophone(room)</code> — the mic runs in the participant&#39;s own browser;
+on failure it returns <code>{ok:false, reason, message, hint}</code> — show the
+hint, it is written for the person.</li>
+<li><strong>Audio, explicitly</strong>: the remote audio track is attached to <em>our own</em>
+<code>&lt;audio&gt;</code> element with an explicit <code>play()</code> (v0.2.0+). livekit-client&#39;s
+hidden auto-attached elements can be silently killed by autoplay policy
+in a popup context — never rely on them there. A blocked play shows a
+red message (&quot;click inside the panel once&quot;); a click is the gesture that
+unlocks it.</li>
+<li><code>attachAvatarTools(room, TOOLS)</code> — waits for the agent itself (8 s
+default), so no timing guess; retry once on a retryable error.</li>
+<li>She speaks first (<code>initial_say</code> from the mint — the travel greeting),
+listens, takes turns; when the user asks to go somewhere she calls
+<code>navigate_to_website</code> → <code>webfuseSession.relocate(url)</code> — the page moves
+for every participant.</li>
+<li><strong>End</strong> → <code>room.disconnect()</code> + <code>POST /api/release {sessionId}</code>; on popup
+unload, a <code>sendBeacon</code> release (a held slot is capacity nobody else can
+use; the idle timeout is the backstop).</li>
+</ol>
+<h3>4.2 The idle presentation</h3>
+<p>Poster → idle clip in a forward-then-reverse (&quot;boomerang&quot;) loop: idle
+generations do not wrap seamlessly themselves, and the SDK&#39;s
+<code>attachBoomerangPlayback</code> makes any clip loop. The <strong>filenames are not a
+scheme</strong> — copy the idle + poster pair that belongs to your avatar
+(<code>ada-kinetic</code>&#39;s live at <code>…/api/assets/public/characters/ada-kinetic/…</code>;
+<code>seed-…</code> ids are platform examples, not tenant avatars, so their assets
+must be probed, not derived). When the live track arrives it covers the
+idle video; on disconnect the idle loop returns.</p>
+<h3>4.3 The customer demo (60 seconds)</h3>
+<ol>
+<li>Open the Space link → the session starts on the start page (Booking.com)
+with the avatar panel floating bottom-right.</li>
+<li><strong>Call</strong> → allow the mic → she greets and asks: destination and dates?</li>
+<li>Answer her — she summarizes the trip back.</li>
+<li><em>&quot;Take me to the flight deals page&quot;</em> — status flashes
+<code>Acting: navigate_to_website…</code>, the page moves for every participant,
+she confirms where you went.</li>
+<li>Open the session link in a second window first — both views move
+together while she narrates. That co-browsing moment is the pitch.</li>
+</ol>
+<h3>4.4 The character&#39;s brain — where the prompt lives</h3>
+<p>There is <strong>no prompt configuration on the Realtime Avatar portal</strong>: the
+persona is mint-time server policy, set by <code>server.js</code> for every call (that
+is the vendor&#39;s design — your server decides who may call and what the
+character knows). The current travel persona:</p>
+<pre><code>AVATAR_INSTRUCTIONS (server.js DEFAULT_INSTRUCTIONS, ≤ 16,000 chars):
+You are a friendly travel assistant embedded in a Webfuse co-browsing
+session: you and the user share one browser — currently showing Booking.com
+— and every participant in the session sees the same pages. Your job is to
+help plan and book a trip. Ask for trip details one or two at a time:
+destination city, check-in and check-out dates, number of travelers, and
+room or cabin preferences. Once you have them, summarize the trip back in
+one sentence. When the user wants to go to a page — stays, flights, car
+rentals, deals, or a specific listing or destination — call
+navigate_to_website immediately; never claim you cannot browse; the shared
+browser moves for everyone while you narrate. After navigating, confirm
+briefly where you are (use get_current_page if unsure). You cannot fill
+forms or click buttons yet — when a step needs that, take the user to the
+right page and walk them through it out loud. Keep replies to one or two
+spoken sentences.
+
+AVATAR_INITIAL_SAY (≤ 1,000 chars, spoken verbatim on connect):
+Hi! I see we&#39;re on Booking.com together. Where would you like to go, and
+for which dates? I&#39;ll take us through it step by step.
+</code></pre>
+<p>To change the character: edit <code>DEFAULT_INSTRUCTIONS</code> / <code>DEFAULT_INITIAL_SAY</code>
+in <code>server.js</code> (or override without code via <code>AVATAR_INSTRUCTIONS</code> /
+<code>AVATAR_INITIAL_SAY</code> in <code>.env</code>), then <code>systemctl --user restart rta-server</code>
+— the next <strong>Call</strong> picks it up (no Studio change, no re-upload; the prompt
+travels with the mint). Two rules of thumb: name the site the session is
+co-browsing so she narrates what the user sees, and always include the
+&quot;never claim you cannot browse&quot; line — without it an LLM will apologize
+instead of calling the tool (deepgram hit the same refusal; their fix was
+identical).</p>
+<h2>5. Repository layout</h2>
+<pre><code>webfuse-realtimeavatar/
+├── site/index.html            landing page — the avatar-with-hands pitch
+├── site/demo.html             standalone live demo (tool plane wired locally)
+├── site/vendor/avatar-sdk.mjs vendored SDK bundle (no CDN at runtime)
+├── server.js                  zero-dep mint server: /api/session (verbatim relay),
+│                              /api/release, /api/avatars, /api/credits + static;
+│                              the travel persona lives here (AVATAR_INSTRUCTIONS
+│                              / AVATAR_INITIAL_SAY env overrides)
+├── extension/                 the Webfuse extension (v0.2.1)
+│   ├── manifest.json          env: SESSION_API_URL, AVATAR_ID, IDLE_VIDEO_URL, POSTER_URL
+│   ├── background.js          floats the detached popup over every page
+│   ├── popup.html/js          mint → room → mic → explicit audio → tools → webfuseSession
+│   ├── vendor/avatar-sdk.mjs  the same vendored SDK bundle
+│   └── README.md
+├── start-demo.sh              one command: restart server + tunnel, print SESSION_API_URL
+├── vendor-entry.mjs           the SDK import surface (npm run build:vendor)
+├── repro-session.mjs          headless harness: full call, audio pipeline probe
+├── repro-final.mjs            headless harness: relocate proof in a live session
+├── .github/workflows/         pages.yml (publishes site/), extension-branch.yml
+│                              (mirrors extension/ → extension branch)
+├── .env.example               REALTIME_AVATAR_API_KEY &amp; policy
+└── GUIDE.md                   this file
+</code></pre>
+<p>Credentials: <code>.env</code>/environment (<code>REALTIME_AVATAR_API_KEY</code>, server only;
+optionally <code>NGROK_DOMAIN</code>, <code>AVATAR_ID</code> to lock the avatar, <code>MAX_SESSION_SECONDS</code>)
+· extension settings in Studio (<code>SESSION_API_URL</code>, <code>AVATAR_ID</code>, <code>IDLE_VIDEO_URL</code>,
+<code>POSTER_URL</code>) · nothing secret ever in the browser.</p>
+<h2>6. The end-to-end setup runbook</h2>
+<p>Three parties provide one thing each. Total time: <strong>~30 minutes</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Party</th>
+<th>Provides</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Realtime Avatar portal</td>
+<td>API key + a callable avatar (+ credits)</td>
+<td>§6.1 (~5–10 min)</td>
+</tr>
+<tr>
+<td>Your machine</td>
+<td>This repo: mint server + tunnel, as services</td>
+<td>§6.2 (~10 min)</td>
+</tr>
+<tr>
+<td>Webfuse Studio</td>
+<td>A Space with a start page + the extension + 4 settings</td>
+<td>§6.3 (~5–10 min)</td>
+</tr>
+</tbody></table>
+<h3>6.1 Realtime Avatar portal — key, avatar, credits</h3>
+<p>Everything for this POC is done in <strong>three portal pages</strong>: Settings → API
+keys, the Avatars page, and your credit balance. There is <strong>no other
+portal-side configuration</strong> — no app registration, no OAuth client, no
+webhooks, no prompt settings: the character&#39;s brain and persona are set at
+mint time by <em>your</em> server (§3.1, §4.4). What the portal provides is
+identity (a key), a face (an avatar), and a meter (credits).</p>
+<p><strong>The workspace model.</strong> Your signup creates a <em>workspace</em>. API keys,
+avatars and credits all belong to the workspace, and roles matter in
+exactly one place in this POC: workspace <strong>owners/admins</strong> can re-copy a
+newly created API key while it is active; members cannot (see step 2).</p>
+<ol>
+<li><strong>Account and credits</strong> — sign up at
+<a href="https://realtimeavatar.ai/signup">realtimeavatar.ai/signup</a> (no card).
+The sandbox grants <strong>480 credits once</strong>: one credit = one second on
+air, so ~8 minutes of talk time total — or your first avatar plus <del>2
+minutes of calls. Read the balance any time at
+<a href="https://realtimeavatar.ai/platform">platform → credits</a> or via the
+server&#39;s <code>/api/credits</code>. Paid plans when you demo regularly: Starter
+$9/month (120 min), Developer $24/month (600 min); overage runs
+$0.08–0.095/min; <strong>avatar creation is billed separately</strong> (</del>$3 beyond
+your plan&#39;s included avatars). <code>MAX_SESSION_SECONDS</code> in your <code>.env</code>
+(default 180) is your per-call cost cap — enforced platform-side.</li>
+<li><strong>API key</strong> — <a href="https://realtimeavatar.ai/platform/settings#api-keys">Settings → API
+keys</a> →
+<strong>Create API key</strong> → name it (e.g. <code>webfuse-poc</code>) → <strong>copy it
+immediately</strong>: the list stays masked, and only workspace owners/admins
+can re-copy a key while it is active and unexpired (a lost legacy key
+needs replacement, not recovery). The default dashboard key carries
+every scope; the POC needs exactly these:<table>
+<thead>
+<tr>
+<th>Scope</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>realtime:write</code></td>
+<td>mint + release live calls (the whole demo)</td>
+</tr>
+<tr>
+<td><code>avatars:read</code></td>
+<td>the <code>/api/avatars</code> relay (avatar picker)</td>
+</tr>
+<tr>
+<td><code>credits:read</code></td>
+<td>the <code>/api/credits</code> relay (balance display)</td>
+</tr>
+<tr>
+<td>You can mint a narrow key with just these scopes and an optional spend</td>
+<td></td>
+</tr>
+<tr>
+<td>limit — good practice for a customer demo. This key is the only secret</td>
+<td></td>
+</tr>
+<tr>
+<td>in the whole system: it goes into <code>.env</code> on your machine (§6.2) and</td>
+<td></td>
+</tr>
+<tr>
+<td>nowhere else (§3.9).</td>
+<td></td>
+</tr>
+</tbody></table>
+</li>
+<li><strong>Avatar</strong> — pick one of two lanes:<ul>
+<li><strong>Public example avatar (fastest)</strong>: use a seed id like
+<code>seed-rin-ashfall</code> or <code>seed-ada-kinetic</code>. Nothing to create; they are
+callable immediately and serve their own public idle/poster assets
+(§6.3 step 4).</li>
+<li><strong>Your own character (~2 min, ~$3 beyond plan quota)</strong>: <a href="https://realtimeavatar.ai/platform/avatars">Avatars
+page</a> → create from
+<strong>one frontal portrait</strong> (jpeg/png/webp, ≤ 8 MB, good lighting —
+every frame of video is generated from that single photo).
+Optionally give a <code>voice.auto_description</code> (&quot;warm, mid-pitch,
+cheerful&quot; — the platform casts a matching Fish voice) or an explicit
+Fish voice, and a <code>motionPrompt</code> to art-direct the idle loop (&quot;soft
+cafe light, gentle idle energy&quot;). Creation is asynchronous: the row
+sits in <code>preprocessing</code> for a minute or two and only then becomes
+<code>ready</code> — <strong>only ready avatars are callable</strong> (before that the mint
+answers <code>409 avatar_not_ready</code>; stream-only rows answer
+<code>avatar_not_callable</code>, which no retry changes). You get an <code>ava_…</code>
+id; the avatar&#39;s <strong>Clips</strong> page shows the generated motion library
+(idle loop, listening reaction, gestures) the call inherits.</li>
+</ul>
+</li>
+<li><strong>The idle + poster pair</strong> — her idle clip and still portrait, which the
+panel shows before/around the call. <strong>Copy the pair that belongs to
+your avatar — the filenames are not a scheme</strong> (rin-ashfall&#39;s files say
+<code>idle-10s.mp4</code>/<code>portrait.png</code> under <code>characters/rin-ashfall/</code>, ada-kinetic&#39;s
+differ). For your own avatar, find them on the avatar&#39;s clips (or probe
+<code>…/api/assets/public/characters/&lt;slug&gt;/…</code>). For seeds, the pairs used
+in this POC are in §6.3 step 4.</li>
+<li><strong>Sanity-check the key</strong> (optional but cheap): <code>curl -H &quot;Authorization: Bearer $KEY&quot; https://realtimeavatar.ai/api/v1/credits/balance</code> should
+return your balance; <code>…/api/v1/avatars</code> your avatar list.</li>
+<li><strong>Build-time helper (optional, not part of the runtime)</strong> — Realtime
+Avatar ships an MCP server for coding agents:
+<code>npx -y realtime-avatar-mcp</code> with <code>REALTIME_AVATAR_API_KEY</code> in its env.
+Read-only by default (<code>list_avatars</code>, <code>get_avatar</code>, <code>credit_balance</code>,
+<code>list_sessions</code> — so an agent builds against real ids instead of
+guessing); writes are opt-in via <code>REALTIME_AVATAR_ALLOW_WRITES=1</code>
+(<code>create_avatar_from_image</code>, <code>start_call</code> — these spend credits).</li>
+</ol>
+<h3>6.2 Your machine — repo, key, tunnel, services</h3>
+<ol>
+<li><strong>Clone and install</strong>:<pre><code class="language-bash">git clone https://github.com/vipin-surfly/webfuse-realtimeavatar.git
+cd webfuse-realtimeavatar
+npm install --legacy-peer-deps     # the peer conflict on optional
+                                   # react-native deps is expected
+cp .env.example .env
+</code></pre>
+</li>
+<li><strong>Put the key in <code>.env</code></strong> (from §6.1 step 2):<pre><code>REALTIME_AVATAR_API_KEY=&lt;your key&gt;
+</code></pre>
+</li>
+<li><strong>Claim your ngrok static domain (one-time, ends URL churn forever)</strong> —
+a tunnel is <em>required</em>: the session popup runs on https and cannot fetch
+<code>http://localhost</code> (Firefox blocks it as mixed content). Sign up at
+ngrok.com (free), install the agent (<code>ngrok config add-authtoken …</code>),
+and reserve your <strong>one free static domain</strong> at
+<a href="https://dashboard.ngrok.com/domains">dashboard.ngrok.com/domains</a> —
+e.g. <code>yourname.ngrok-free.app</code>. Add it to <code>.env</code>:<pre><code>NGROK_DOMAIN=yourname.ngrok-free.app
+</code></pre>
+Without this, every reboot mints a new random tunnel URL and the Studio
+setting goes stale — the single most recurring failure of this POC
+(§7, bug 9).</li>
+<li><strong>Install the systemd user services</strong> (auto-start on boot, restart on
+crash; alternatively run <code>./start-demo.sh</code> manually whenever needed):<pre><code class="language-bash">mkdir -p ~/.config/systemd/user
+cat &gt; ~/.config/systemd/user/rta-server.service &lt;&lt;&#39;EOF&#39;
+[Unit]
+Description=Realtime Avatar x Webfuse - mint server (server.js)
+After=network.target
+[Service]
+WorkingDirectory=&lt;absolute path to the repo&gt;
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=3
+[Install]
+WantedBy=default.target
+EOF
+cat &gt; ~/.config/systemd/user/rta-ngrok.service &lt;&lt;&#39;EOF&#39;
+[Unit]
+Description=Realtime Avatar x Webfuse - ngrok tunnel
+After=network-online.target rta-server.service
+Wants=network-online.target rta-server.service
+[Service]
+ExecStart=/usr/local/bin/ngrok http 3338 --domain yourname.ngrok-free.app
+Restart=always
+RestartSec=5
+[Install]
+WantedBy=default.target
+EOF
+loginctl enable-linger $USER    # start at boot, before login (may need sudo)
+systemctl --user daemon-reload
+systemctl --user enable --now rta-server rta-ngrok
+</code></pre>
+(<code>start-demo.sh</code> binds <code>NGROK_DOMAIN</code> from <code>.env</code> automatically if you
+prefer manual starts.)</li>
+<li><strong>Verify this half</strong>:<pre><code class="language-bash">./start-demo.sh        # or: systemctl --user status rta-server rta-ngrok
+curl http://localhost:3338/api/credits     # your RTA balance, via the server
+curl -X POST https://yourname.ngrok-free.app/api/session \
+     -H &#39;content-type: application/json&#39; -d &#39;{}&#39;     # 402/500-ish is fine —
+</code></pre>
+The last curl MINTS a real call if the key works (an empty avatarId
+falls back to the default avatar) — expect either a grant JSON or a
+labeled error; both prove the chain. Don&#39;t script it (§7, bug 4).</li>
+</ol>
+<h3>6.3 Webfuse Studio — Space, start page, extension, settings</h3>
+<p><strong>Webfuse in one page (for Realtime Avatar FDEs).</strong> Webfuse puts a shared,
+proxied browser inside a session that several people co-browse at once —
+every participant sees the same pages, and one of them (or the AI) can
+move it for all. The three objects that matter here:</p>
+<ul>
+<li><strong>Studio</strong> — the admin console (studio.webfuse.io). This is where you
+create Spaces, install extensions and edit their settings. If you don&#39;t
+have a Webfuse account yet, contact <a href="mailto:support@webfuse.com">support@webfuse.com</a> for a trial.</li>
+<li><strong>Space</strong> — the configuration container: settings, start page, apps,
+extensions. Identified by its link (<code>https://webfu.se/+slug/</code>).</li>
+<li><strong>Session</strong> — one browsing instance of a Space, co-browsed by N
+participants (customer, you, a human agent). Opening the Space link
+starts one; <strong>the extension and its settings load when the session
+starts</strong>.</li>
+<li><strong>Extension</strong> — a mini web extension installed on the Space (from a
+public GitHub repo or a zip). Ours floats the avatar panel on every
+page of every session via <code>browser.browserAction.*</code>, reads its settings
+from <code>browser.webfuseSession.env</code>, and drives the shared page through
+<code>browser.webfuseSession.*</code> (§3.7).</li>
+</ul>
+<p>Now the steps:</p>
+<p><strong>Step 1 — Create the Space</strong> (Studio → Spaces → New):</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value for this POC</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Name</td>
+<td><code>Realtime Avatar POC</code></td>
+<td>any name</td>
+</tr>
+<tr>
+<td>Type</td>
+<td><strong>meeting</strong></td>
+<td>multi-participant co-browsing — customer + you + a human agent all see the same page; a solo Space has no co-browsing story</td>
+</tr>
+<tr>
+<td>Domain</td>
+<td><code>webfu.se</code> (default)</td>
+<td>the link prefix</td>
+</tr>
+<tr>
+<td>Visibility</td>
+<td>members-only</td>
+<td>only your team opens it from Studio; session links still work for invited participants</td>
+</tr>
+</tbody></table>
+<p>The Space&#39;s link becomes <code>https://webfu.se/+&lt;slug&gt;/</code> — that is the session
+starter: opening it boots a session in this Space.</p>
+<p><strong>Step 2 — Configure the session settings</strong> (Space → Settings):</p>
+<ul>
+<li><strong>Startup page</strong> → <code>https://www.booking.com/</code> (full URL <strong>with
+scheme</strong>). This is the page every session opens on, and it matters
+beyond aesthetics: a session with no open tab has nothing for her to
+relocate (§7, bug 5). Any real customer site works as the stage — the
+prompt in <code>server.js</code> should name it (§4.4) so she narrates what the
+user actually sees.</li>
+<li><strong>Allow opening URLs from query parameter</strong> → ON (optional but handy):
+session links can then carry <code>?url=https://any-site/</code> to start a demo
+on any page without touching the start page.</li>
+<li>Everything else keeps its defaults: <em>parallel sessions</em> off (one active
+session at a time), <em>host rights</em> admins-only, <em>identification</em>
+anonymous, <em>access control</em> public — all fine for a POC.</li>
+</ul>
+<p><strong>Step 3 — Install the extension</strong> — two ways:</p>
+<ul>
+<li><strong>From this repository (recommended)</strong>: Studio → Space → Extensions →
+install from repository <code>vipin-surfly/webfuse-realtimeavatar</code>, ref
+<strong><code>extension</code></strong>. (The repo must be <strong>public</strong> — Webfuse&#39;s importer
+reads it anonymously; a workflow mirrors <code>extension/</code> to that branch
+on every push, because the importer needs <code>manifest.json</code> at the
+ref&#39;s root.) With this, future updates flow on <code>git push</code> — no
+re-uploads.</li>
+<li><strong>Zip upload (fast iteration)</strong>: <code>cd extension &amp;&amp; zip -r ../ext.zip .</code>
+→ Studio → Extensions → upload. <strong>Bump the version in
+<code>manifest.json</code> on every change</strong> — it&#39;s the only way to tell which
+build is live (§3.8), and a settings edit bumps <code>updated_at</code> and can
+disguise a stale zip (§7, bug 7).
+<strong>Step 4 — Configure the four extension settings</strong> (Studio → Space →
+Extensions → the extension → settings):</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Value</th>
+<th>Where it comes from</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>SESSION_API_URL</code></td>
+<td><code>https://yourname.ngrok-free.app/api/session</code></td>
+<td>§6.2 — your tunnel + <code>/api/session</code></td>
+</tr>
+<tr>
+<td><code>AVATAR_ID</code></td>
+<td><code>seed-ada-kinetic</code> (or your <code>ava_…</code>)</td>
+<td>§6.1 step 3</td>
+</tr>
+<tr>
+<td><code>IDLE_VIDEO_URL</code></td>
+<td><code>https://realtimeavatar.ai/api/assets/public/characters/ada-kinetic/idle-10s.mp4</code></td>
+<td>§6.1 step 4 — <strong>this avatar&#39;s</strong> idle clip</td>
+</tr>
+<tr>
+<td><code>POSTER_URL</code></td>
+<td><code>https://realtimeavatar.ai/api/assets/public/characters/ada-kinetic/portrait.png</code></td>
+<td>§6.1 step 4 — <strong>this avatar&#39;s</strong> portrait</td>
+</tr>
+</tbody></table>
+<p><strong>Gotcha:</strong> settings are read when a session <strong>starts</strong>. A session that
+was already open keeps the old values — close it and open a fresh one
+after every settings change.</p>
+<p><strong>Step 5 — Know the session model</strong> (nothing to configure, but know it):</p>
+<ul>
+<li>Opening the Space link starts a session; every participant who opens
+the same link joins it and sees the same co-browsed pages.</li>
+<li>Each participant gets their <strong>own</strong> avatar panel (the popup runs in
+their browser): their mic and her voice are local to them; only the
+co-browsed page is shared.</li>
+<li>Page control follows the host by default; other participants can
+request it (<code>requestTabControl</code> exists on the session API). The avatar
+does not need control to relocate — that is why the navigation demo
+works for everyone out of the box.</li>
+<li>End the call with the panel&#39;s <strong>End</strong> button — it disconnects and
+releases the platform slot immediately (the idle timeout is the
+backstop for abandoned tabs).</li>
+</ul>
+<h3>6.4 First test — verify each layer in order</h3>
+<ol>
+<li><code>./start-demo.sh</code> → both services green, URL printed.</li>
+<li><strong>Local, no Webfuse</strong>: open <code>http://localhost:3338/demo.html</code> → <strong>Call</strong>
+→ allow the mic → she greets and you can talk. Say <em>&quot;open wikipedia.org&quot;</em>
+— the tool log shows the call fire. (This proves key, mint, grant, room,
+mic, video and the tool plane before Webfuse enters the picture.)</li>
+<li><strong>In the Space</strong>: open the Space link → session starts on the start
+page, the avatar panel floats bottom-right → <strong>Call</strong> → allow the mic
+(the prompt is for the session origin — a different permission than
+localhost, the browser will ask again) → she greets with the travel
+opener.</li>
+<li>Say <em>&quot;take me to the flight deals page&quot;</em> → the status flashes
+<code>Acting: navigate_to_website…</code>, the page moves, she confirms aloud.</li>
+<li><strong>The money shot</strong>: open the same session link in a second window and
+repeat — both views move together while she narrates.</li>
+<li><strong>End</strong> the call when done (frees the slot; credits stop).</li>
+</ol>
+<p>If any step fails, find the symptom in §8 — every failure we hit during
+this build has a row.</p>
+<h3>6.5 The pages (optional)</h3>
+<p>Push to <code>main</code> → Pages publishes <code>site/</code>. On Pages there is no backend, so
+<code>demo.html</code> needs a hosted mint server: <code>demo.html?api=https://your-host/api/session</code>.</p>
+<h3>6.6 Production hardening (beyond the POC)</h3>
+<p>Host <code>server.js</code> on any HTTPS host with the key in its environment (the
+tunnel is a demo tool); tighten CORS from <code>*</code> to your site + the Webfuse
+extensions origin; add per-IP rate limiting on the mint; lock <code>AVATAR_ID</code>
+in the server env; check credits before minting (402 → top-up screen);
+register the transcript webhook for an auditable record of what she said
+and did.</p>
+<h2>7. Bugs we hit and what they taught</h2>
+<ol>
+<li><strong><code>capabilities</code> is in the docs, not (yet) in openapi.json.</strong> If the mint
+422s on it, check here first — the Tool calling doc is the authority
+for the wire name.</li>
+<li><strong>The stuck-disabled Call button (read: &quot;nothing happens&quot;).</strong> <code>start()</code>
+had early <code>return</code>s (mic denied, video unsupported) that skipped
+<code>callBtn.disabled = false</code> — the FIRST click ran and failed, and every
+later click did literally nothing. Fix: wrap the whole start flow in
+<code>try/finally</code> so the button always comes back, and surface SDK-load and
+unhandledrejection errors as red text — a silent page is the worst
+failure mode a POC can have.</li>
+<li><strong>livekit-client references bare <code>global</code></strong> (its React-Native detector:
+<code>if(global&amp;&amp;global.LiveKitReactNativeGlobal)</code>). Fine under webpack/vite
+(they shim <code>global</code>), fatal in a plain esbuild ESM bundle on strict
+browsers. Fix: build the vendored SDK with <code>--define:global=globalThis --define:process.env={}</code>. Lesson: vendoring the way the webfuse-livekit
+guide did needs browser-safety defines — the dependency&#39;s own bundler
+assumptions don&#39;t come along.</li>
+<li><strong>Headless smoke tests spend real credits.</strong> The mint is a real billed
+call — pointing a test harness at the live server connects a real
+session (~seconds each run). Test UI failures against a keyless scratch
+instance instead: <code>REALTIME_AVATAR_API_KEY= PORT=3339 node server.js</code> —
+the mint fails fast with the labeled error and costs nothing.</li>
+<li><strong><code>relocate()</code> needs a tab to exist.</strong> In a fresh session with no start
+page (bare space link, no startup URL), <code>getTabs()</code> is empty and
+relocate fails with the misleading <em>&quot;Unable to receive response for
+relocate with no params&quot;</em> — which reads like an argument-shape bug but
+means &quot;nothing to relocate&quot;. Proven working the moment a tab exists
+(probe harness <code>repro-final.mjs</code>: example.com → iana.org, tab id 1000,
+every participant&#39;s view moves). Fix: give sessions a start page; the
+tool now translates the error so the character can tell the user.</li>
+<li><strong>The <code>webfuseSession</code> surface has moved on since the deepgram guide.</strong>
+<code>registerTool</code> &amp; co. are deprecated wrappers pointing at
+<code>webfuseSession.tools.*</code>; the full surface now includes tab management
+(<code>openTab</code>, <code>getActiveTab</code>, …), control transfer
+(<code>requestTabControl</code>/<code>transferTabControl</code>), participants,
+<code>takeScreenshot</code>, and chat. <code>relocate(url, newTab=false)</code> still takes a
+positional string — the deepgram pattern survives. Probe scripts
+<code>repro-*.mjs</code> in the repo root document how we verified all of this.</li>
+<li><strong>A settings change masks a stale extension zip.</strong> Studio bumps the
+extension&#39;s <code>updated_at</code> when you edit its <em>settings</em> — so a freshly
+edited extension can LOOK freshly installed while still running the
+pre-fix code (this hid the audio fix for a whole session: the running
+popup had no <code>#remoteAudio</code> element at all). Fix: bump
+<code>manifest.json</code> <code>version</code> on every change and check it in Studio before
+debugging anything (§3.8). The headless harness (<code>repro-session.mjs</code>)
+settles &quot;is the new zip actually live&quot; in one run.</li>
+<li><strong>Her voice was silent in the session (video fine, mic fine).</strong> Two
+stacked causes: the popup relied on livekit-client&#39;s hidden auto-audio
+elements (autoplay policy in the extensions-origin iframe can kill them
+silently), AND bug 7 meant the fix wasn&#39;t actually deployed. Fix: an
+explicit <code>&lt;audio&gt;</code> element + <code>play()</code> with a caught rejection + a
+click-to-retry handler (v0.2.0), plus version discipline. The moment
+audio breaks again: does the red &quot;click inside the panel&quot; message
+appear? That splits &quot;blocked play&quot; from &quot;no track&quot;.</li>
+<li><strong>The tunnel URL churn.</strong> Every reboot/restart of a free ngrok tunnel
+mints a new random URL → the Studio setting goes stale → the panel
+mints against a dead endpoint. Firefox reports it as a bare
+<code>NetworkError</code>, Chrome as &quot;Failed to fetch&quot;. Fix, in order of
+durability: <code>start-demo.sh</code> (one command, prints the URL), systemd
+services (auto-restart, survive reboots — §6.2), and the
+<strong>static ngrok domain</strong> (same URL forever; without it, budget one
+Studio edit per reboot).</li>
+</ol>
+<h2>8. Troubleshooting</h2>
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>&quot;No SESSION_API_URL configured&quot;</td>
+<td>extension settings empty</td>
+<td>Studio → Space → Extensions → settings (§6.3 step 4)</td>
+</tr>
+<tr>
+<td>Clicking Call does nothing at all</td>
+<td>script/module failed to load, or button stuck disabled (pre-0.2.0)</td>
+<td>hard-refresh; check the red error text; verify version in Studio</td>
+</tr>
+<tr>
+<td>Mint endpoint said no: HTTP 401/403</td>
+<td>bad API key on server.js</td>
+<td>check <code>.env</code> / key scopes (<code>realtime:write</code> needed)</td>
+</tr>
+<tr>
+<td>Mint 402</td>
+<td>out of credits / spend limit</td>
+<td><code>GET /api/credits</code>; sandbox = one-time credits</td>
+</tr>
+<tr>
+<td>Mint 409 <code>avatar_not_ready</code></td>
+<td>avatar still preprocessing</td>
+<td>poll <code>GET /api/avatars</code> until <code>status: &quot;ready&quot;</code> (§6.1 step 3)</td>
+</tr>
+<tr>
+<td>Mint 409 <code>avatar_not_callable</code></td>
+<td>stream-only host (no idle loop)</td>
+<td>call an avatar whose row has an idle loop</td>
+</tr>
+<tr>
+<td>Sits in &quot;connecting&quot; forever</td>
+<td>grant was wrapped/reshaped in transit</td>
+<td>server must relay the platform body VERBATIM</td>
+</tr>
+<tr>
+<td>Stuck &quot;In line&quot; forever</td>
+<td>retrying without the ticket</td>
+<td>the queue loop must resend <code>queueTicketId</code> every attempt</td>
+</tr>
+<tr>
+<td><code>NetworkError</code> / &quot;Failed to fetch&quot; on mint</td>
+<td>tunnel URL is stale (reboot) or server down</td>
+<td><code>./start-demo.sh</code>; set SESSION_API_URL to the URL it prints; bind a static domain (§6.2 step 3)</td>
+</tr>
+<tr>
+<td>Firefox: &quot;Cross-Origin Request Blocked&quot;</td>
+<td>mint URL is <code>http://</code> (mixed content)</td>
+<td>use the https tunnel URL</td>
+</tr>
+<tr>
+<td>Panel says &quot;No SESSION_API_URL configured&quot; after a settings edit</td>
+<td>settings are read at session start</td>
+<td>close the session, start a fresh one</td>
+</tr>
+<tr>
+<td>She is silent (video fine)</td>
+<td>autoplay blocked the audio element</td>
+<td>click once inside the panel; if a red message appears, follow it; verify v0.2.0+ in Studio</td>
+</tr>
+<tr>
+<td>Mic never prompts / &quot;Mic blocked&quot;</td>
+<td>permission denied for the extensions origin</td>
+<td>allow the mic for the session origin, reload the session</td>
+</tr>
+<tr>
+<td>She says the tool failed / &quot;no params&quot; error</td>
+<td>session has no open tab (no start page)</td>
+<td>give the Space a start page (§6.3 step 2); relocate only moves an existing tab</td>
+</tr>
+<tr>
+<td>She never calls the tools</td>
+<td>mint lacked <code>client_tools</code></td>
+<td>server.js must send <code>capabilities: [&quot;client_tools&quot;]</code></td>
+</tr>
+<tr>
+<td>Changed avatar, panel shows the wrong idle clip</td>
+<td>the idle/poster pair wasn&#39;t updated</td>
+<td>slugs don&#39;t derive from ids — copy the pair per avatar (§6.1 step 4)</td>
+</tr>
+<tr>
+<td>Extension imports fail from GitHub</td>
+<td>repo private</td>
+<td>the importer needs a public repo</td>
+</tr>
+<tr>
+<td>Pages site stale / 404</td>
+<td>workflow or Pages enablement</td>
+<td>Actions → re-run; <code>configure-pages</code> needs <code>enablement: true</code> on a fresh repo</td>
+</tr>
+<tr>
+<td>Mint fails &quot;after a while&quot; in the Space</td>
+<td>the mint server and/or tunnel died</td>
+<td><code>systemctl --user status rta-server rta-ngrok</code>; restart with <code>./start-demo.sh</code></td>
+</tr>
+</tbody></table>
+<h2>9. Where to go next</h2>
+<ul>
+<li><strong>Clicks and typing — the Session MCP bridge.</strong> The headline upgrade:
+give her <code>click</code>/<code>type</code>/<code>read_page</code> tools backed by the Webfuse Session
+MCP (<code>see_domSnapshot</code> → pick a target → <code>act_click</code>/<code>act_type</code>). The
+<code>ak_</code> automation key stays server-side (same rule as the avatar key):
+her tool calls go popup → your server → Session MCP → the session, and
+the round-trip must fit the 2.5 s tool deadline (feasible — budget it).
+That turns the Booking.com demo from &quot;she navigates and narrates&quot; into
+<em>&quot;she fills in your dates herself while you watch.&quot;</em></li>
+<li><strong>Transcript webhook</strong> — HMAC-signed POST after each call with the
+two-sided transcript and the tool calls she made; the audit trail for
+&quot;she did what she said she did&quot;. <code>server.js</code> gets an <code>/api/rta/transcript</code>
+receiver (verify over RAW bytes, dedupe on <code>session_id</code>, answer &lt; 5 s).</li>
+<li><strong><code>sendTurn</code> server steering</strong> — for lookups slower than 2.5 s: ack
+fast, resolve server-side, hand her the answer to speak.</li>
+<li><strong>A character of your own</strong> — one portrait in, ~$3 and a minute of
+preprocessing, <code>ava_…</code> id out; nothing else changes. <code>voice</code> overrides
+per call are cheaper than a new avatar if only her sound is wrong.</li>
+<li><strong>Screenshot tool</strong> — <code>webfuseSession.takeScreenshot</code> exists on the
+probed surface; <em>&quot;show me what you see&quot;</em> is a compelling demo beat.</li>
+<li><strong>Human escalation</strong> — a human agent joins the same session and takes
+over exactly where she stopped (same session, same visibility).</li>
+</ul>
+<hr>
+<h2>Support, and what this guide does not include</h2>
+<ul>
+<li><strong>Support</strong>: <a href="mailto:support@webfuse.com">support@webfuse.com</a> for anything Webfuse (accounts,
+Spaces, extensions, the session API); <a href="https://realtimeavatar.ai/docs">realtimeavatar.ai/docs</a> for
+anything on their side (keys, avatars, billing — their MCP server
+<code>npx -y realtime-avatar-mcp</code> is the fastest way for an agent to inspect
+your account).</li>
+<li><strong>Screenshots</strong>: deliberately not faked — capture them on site when
+you run the runbook (Studio → Space → extension settings; the popup in
+a live session; the page moving on a navigation command). Blur every
+key, session id and tunnel URL.</li>
+<li>The guide assumes the repo as-is; if you fork it, change the Space,
+avatar or prompt, re-read §3.8 (version discipline) first.</li>
+</ul>
+<p><em>Built and debugged live against the platform in Nov–Dec 2026; every claim
+in §7 is reproducible with the <code>repro-*.mjs</code> harnesses in the repo root
+(<code>npm i --legacy-peer-deps &amp;&amp; node repro-session.mjs</code>).</em></p>
+</article></main>
+  <footer>
+    Rendered from <a href="https://github.com/vipin-surfly/webfuse-realtimeavatar/blob/main/GUIDE.md">GUIDE.md</a> —
+    regenerate with <code>npm run build:guide</code> ·
+    <a href="https://realtimeavatar.ai">realtimeavatar.ai</a> ·
+    <a href="https://webfuse.com">webfuse.com</a>
+  </footer>
+</body>
+</html>

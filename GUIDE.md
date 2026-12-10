@@ -323,41 +323,64 @@ Three parties provide one thing each. Total time: **~30 minutes**.
 
 ### 6.1 Realtime Avatar portal — key, avatar, credits
 
-Everything for this POC is done in three portal pages. There is **no other
-portal-side configuration** — no prompt settings, no webhooks, no app to
-create: the character's brain and persona are set at mint time by *your*
-server (§3.1).
+Everything for this POC is done in **three portal pages**: Settings → API
+keys, the Avatars page, and your credit balance. There is **no other
+portal-side configuration** — no app registration, no OAuth client, no
+webhooks, no prompt settings: the character's brain and persona are set at
+mint time by *your* server (§3.1, §4.4). What the portal provides is
+identity (a key), a face (an avatar), and a meter (credits).
 
-1. **Account** — sign up at
+**The workspace model.** Your signup creates a *workspace*. API keys,
+avatars and credits all belong to the workspace, and roles matter in
+exactly one place in this POC: workspace **owners/admins** can re-copy a
+newly created API key while it is active; members cannot (see step 2).
+
+1. **Account and credits** — sign up at
    [realtimeavatar.ai/signup](https://realtimeavatar.ai/signup) (no card).
-   The sandbox grants **480 credits once**: one credit = one second on air,
-   so that is ~8 minutes of talk time total — or your first avatar plus
-   ~2 minutes of calls. A $9 Starter plan (120 min/month) is the sane
-   upgrade once you demo regularly.
+   The sandbox grants **480 credits once**: one credit = one second on
+   air, so ~8 minutes of talk time total — or your first avatar plus ~2
+   minutes of calls. Read the balance any time at
+   [platform → credits](https://realtimeavatar.ai/platform) or via the
+   server's `/api/credits`. Paid plans when you demo regularly: Starter
+   $9/month (120 min), Developer $24/month (600 min); overage runs
+   $0.08–0.095/min; **avatar creation is billed separately** (~$3 beyond
+   your plan's included avatars). `MAX_SESSION_SECONDS` in your `.env`
+   (default 180) is your per-call cost cap — enforced platform-side.
 2. **API key** — [Settings → API
-   keys](https://realtimeavatar.ai/platform/settings#api-keys) → **Create
-   API key** → name it (e.g. "webfuse-poc") → **copy it immediately**: the
-   list stays masked, and only workspace owners/admins can re-copy a key
-   while it is active and unexpired. The default permissions work for this
-   POC (the mint needs `realtime:write`; the avatar/credit relays need
-   `avatars:read` and `credits:read` — the default key carries all of
-   them). This key is the only secret in the whole system: it goes into
-   `.env` on your machine and nowhere else.
+   keys](https://realtimeavatar.ai/platform/settings#api-keys) →
+   **Create API key** → name it (e.g. `webfuse-poc`) → **copy it
+   immediately**: the list stays masked, and only workspace owners/admins
+   can re-copy a key while it is active and unexpired (a lost legacy key
+   needs replacement, not recovery). The default dashboard key carries
+   every scope; the POC needs exactly these:
+   | Scope | Used for |
+   |---|---|
+   | `realtime:write` | mint + release live calls (the whole demo) |
+   | `avatars:read` | the `/api/avatars` relay (avatar picker) |
+   | `credits:read` | the `/api/credits` relay (balance display) |
+   You can mint a narrow key with just these scopes and an optional spend
+   limit — good practice for a customer demo. This key is the only secret
+   in the whole system: it goes into `.env` on your machine (§6.2) and
+   nowhere else (§3.9).
 3. **Avatar** — pick one of two lanes:
    - **Public example avatar (fastest)**: use a seed id like
      `seed-rin-ashfall` or `seed-ada-kinetic`. Nothing to create; they are
      callable immediately and serve their own public idle/poster assets
      (§6.3 step 4).
    - **Your own character (~2 min, ~$3 beyond plan quota)**: [Avatars
-     page](https://realtimeavatar.ai/platform/avatars) → create from **one
-     frontal portrait** (jpeg/png/webp, ≤ 8 MB, good lighting — every
-     frame of video is generated from that single photo). Optionally give
-     a `voice.auto_description` ("warm, mid-pitch, cheerful") and a
-     `motionPrompt` to art-direct the idle loop. Creation is
-     asynchronous: the row sits in `preprocessing` for a minute or two
-     and only then becomes `ready` — **only ready avatars are callable**
-     (before that the mint answers `409 avatar_not_ready`; stream-only
-     rows answer `avatar_not_callable`). You get an `ava_…` id.
+     page](https://realtimeavatar.ai/platform/avatars) → create from
+     **one frontal portrait** (jpeg/png/webp, ≤ 8 MB, good lighting —
+     every frame of video is generated from that single photo).
+     Optionally give a `voice.auto_description` ("warm, mid-pitch,
+     cheerful" — the platform casts a matching Fish voice) or an explicit
+     Fish voice, and a `motionPrompt` to art-direct the idle loop ("soft
+     cafe light, gentle idle energy"). Creation is asynchronous: the row
+     sits in `preprocessing` for a minute or two and only then becomes
+     `ready` — **only ready avatars are callable** (before that the mint
+     answers `409 avatar_not_ready`; stream-only rows answer
+     `avatar_not_callable`, which no retry changes). You get an `ava_…`
+     id; the avatar's **Clips** page shows the generated motion library
+     (idle loop, listening reaction, gestures) the call inherits.
 4. **The idle + poster pair** — her idle clip and still portrait, which the
    panel shows before/around the call. **Copy the pair that belongs to
    your avatar — the filenames are not a scheme** (rin-ashfall's files say
@@ -368,6 +391,13 @@ server (§3.1).
 5. **Sanity-check the key** (optional but cheap): `curl -H "Authorization:
    Bearer $KEY" https://realtimeavatar.ai/api/v1/credits/balance` should
    return your balance; `…/api/v1/avatars` your avatar list.
+6. **Build-time helper (optional, not part of the runtime)** — Realtime
+   Avatar ships an MCP server for coding agents:
+   `npx -y realtime-avatar-mcp` with `REALTIME_AVATAR_API_KEY` in its env.
+   Read-only by default (`list_avatars`, `get_avatar`, `credit_balance`,
+   `list_sessions` — so an agent builds against real ids instead of
+   guessing); writes are opt-in via `REALTIME_AVATAR_ALLOW_WRITES=1`
+   (`create_avatar_from_image`, `start_call` — these spend credits).
 
 ### 6.2 Your machine — repo, key, tunnel, services
 
@@ -465,14 +495,34 @@ move it for all. The three objects that matter here:
 
 Now the steps:
 
-1. **Create the Space** — Webfuse Studio → Spaces → new Space, type
-   **meeting** (so several participants co-browse: customer + you + a
-   human agent), members-only. Note its link (`https://webfu.se/+yourspace/`).
-2. **Set the start page** — Space settings → startup page →
-   `https://www.booking.com/` (full URL **with scheme**). This matters
-   beyond aesthetics: a session with no open tab has nothing for her to
-   relocate (§7, bug 5). Any real customer site works as the stage.
-3. **Install the extension** — two ways:
+**Step 1 — Create the Space** (Studio → Spaces → New):
+
+| Field | Value for this POC | Why |
+|---|---|---|
+| Name | `Realtime Avatar POC` | any name |
+| Type | **meeting** | multi-participant co-browsing — customer + you + a human agent all see the same page; a solo Space has no co-browsing story |
+| Domain | `webfu.se` (default) | the link prefix |
+| Visibility | members-only | only your team opens it from Studio; session links still work for invited participants |
+
+The Space's link becomes `https://webfu.se/+<slug>/` — that is the session
+starter: opening it boots a session in this Space.
+
+**Step 2 — Configure the session settings** (Space → Settings):
+
+- **Startup page** → `https://www.booking.com/` (full URL **with
+  scheme**). This is the page every session opens on, and it matters
+  beyond aesthetics: a session with no open tab has nothing for her to
+  relocate (§7, bug 5). Any real customer site works as the stage — the
+  prompt in `server.js` should name it (§4.4) so she narrates what the
+  user actually sees.
+- **Allow opening URLs from query parameter** → ON (optional but handy):
+  session links can then carry `?url=https://any-site/` to start a demo
+  on any page without touching the start page.
+- Everything else keeps its defaults: *parallel sessions* off (one active
+  session at a time), *host rights* admins-only, *identification*
+  anonymous, *access control* public — all fine for a POC.
+
+**Step 3 — Install the extension** — two ways:
    - **From this repository (recommended)**: Studio → Space → Extensions →
      install from repository `vipin-surfly/webfuse-realtimeavatar`, ref
      **`extension`**. (The repo must be **public** — Webfuse's importer
@@ -485,21 +535,34 @@ Now the steps:
      `manifest.json` on every change** — it's the only way to tell which
      build is live (§3.8), and a settings edit bumps `updated_at` and can
      disguise a stale zip (§7, bug 7).
-4. **Configure the four extension settings** (Studio → Space → Extensions
-   → the extension → settings):
-   | Setting | Value | Where it comes from |
-   |---|---|---|
-   | `SESSION_API_URL` | `https://yourname.ngrok-free.app/api/session` | §6.2 — your tunnel + `/api/session` |
-   | `AVATAR_ID` | `seed-ada-kinetic` (or your `ava_…`) | §6.1 step 3 |
-   | `IDLE_VIDEO_URL` | `https://realtimeavatar.ai/api/assets/public/characters/ada-kinetic/idle-10s.mp4` | §6.1 step 4 — **this avatar's** idle clip |
-   | `POSTER_URL` | `https://realtimeavatar.ai/api/assets/public/characters/ada-kinetic/portrait.png` | §6.1 step 4 — **this avatar's** portrait |
-   **Gotcha:** settings are read when a session **starts**. A session that
-   was already open keeps the old values — close it and open a fresh one
-   after every settings change.
-5. **Optional, for testing**: enable *allow opening URLs from query
-   parameter* in the Space's session settings — then session links can
-   carry `?url=https://any-site/` to start on any page (handy for demos on
-   customer sites without touching the start page).
+**Step 4 — Configure the four extension settings** (Studio → Space →
+Extensions → the extension → settings):
+
+| Setting | Value | Where it comes from |
+|---|---|---|
+| `SESSION_API_URL` | `https://yourname.ngrok-free.app/api/session` | §6.2 — your tunnel + `/api/session` |
+| `AVATAR_ID` | `seed-ada-kinetic` (or your `ava_…`) | §6.1 step 3 |
+| `IDLE_VIDEO_URL` | `https://realtimeavatar.ai/api/assets/public/characters/ada-kinetic/idle-10s.mp4` | §6.1 step 4 — **this avatar's** idle clip |
+| `POSTER_URL` | `https://realtimeavatar.ai/api/assets/public/characters/ada-kinetic/portrait.png` | §6.1 step 4 — **this avatar's** portrait |
+
+**Gotcha:** settings are read when a session **starts**. A session that
+was already open keeps the old values — close it and open a fresh one
+after every settings change.
+
+**Step 5 — Know the session model** (nothing to configure, but know it):
+
+- Opening the Space link starts a session; every participant who opens
+  the same link joins it and sees the same co-browsed pages.
+- Each participant gets their **own** avatar panel (the popup runs in
+  their browser): their mic and her voice are local to them; only the
+  co-browsed page is shared.
+- Page control follows the host by default; other participants can
+  request it (`requestTabControl` exists on the session API). The avatar
+  does not need control to relocate — that is why the navigation demo
+  works for everyone out of the box.
+- End the call with the panel's **End** button — it disconnects and
+  releases the platform slot immediately (the idle timeout is the
+  backstop for abandoned tabs).
 
 ### 6.4 First test — verify each layer in order
 
