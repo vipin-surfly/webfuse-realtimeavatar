@@ -300,9 +300,7 @@ old from new; check it in Studio before debugging anything else.
 
 | Secret | Where it lives | Never touches | Scope |
 |---|---|---|---|
-| Realtime Avatar API key | `.env` on your machine (server.js only) | any browser, the repo, Studio | mints calls (`realtime:write`), reads avatars/credits |
-| ngrok authtoken | `~/.config/ngrok/` | the repo | runs the tunnel |
-| ngrok static domain | `.env` + the systemd unit | — (public by design) | the stable URL of your mint server |
+| Realtime Avatar API key | the mint server's environment (`.env` locally; the host's env when deployed) | any browser, the repo, Studio | mints calls (`realtime:write`), reads avatars/credits |
 | LiveKit `participant_token` | minted per call, relayed to the popup | your storage | joins ONE room as ONE participant, expires with the call |
 | Webfuse `ak_` key (future, §9) | server.js env, when click/type ships | any browser | the Session MCP bridge |
 

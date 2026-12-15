@@ -370,21 +370,9 @@ old from new; check it in Studio before debugging anything else.</p>
 </thead>
 <tbody><tr>
 <td>Realtime Avatar API key</td>
-<td><code>.env</code> on your machine (server.js only)</td>
+<td>the mint server&#39;s environment (<code>.env</code> locally; the host&#39;s env when deployed)</td>
 <td>any browser, the repo, Studio</td>
 <td>mints calls (<code>realtime:write</code>), reads avatars/credits</td>
-</tr>
-<tr>
-<td>ngrok authtoken</td>
-<td><code>~/.config/ngrok/</code></td>
-<td>the repo</td>
-<td>runs the tunnel</td>
-</tr>
-<tr>
-<td>ngrok static domain</td>
-<td><code>.env</code> + the systemd unit</td>
-<td>— (public by design)</td>
-<td>the stable URL of your mint server</td>
 </tr>
 <tr>
 <td>LiveKit <code>participant_token</code></td>
