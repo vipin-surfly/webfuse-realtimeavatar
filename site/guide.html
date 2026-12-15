@@ -135,9 +135,14 @@ she talks to you. Say <em>&quot;open wikipedia.org&quot;</em> and watch the tool
 ✅ <em>You hear her and she hears you → Parts A and B are done.</em>
 <em>(If not, see the troubleshooting table — every failure we hit has a row.)</em></p>
 <h3>Part C — Webfuse (~10 minutes)</h3>
-<p>New to Webfuse? It is a <strong>shared browser inside a session</strong>: the customer
-and your agents all see (and can move) the same web page together.
-<strong>Studio</strong> (studio.webfuse.io) is where you configure everything.</p>
+<p>New to Webfuse? Webfuse is <strong>the actuation layer for AI agents on the live
+web</strong>: an intelligent proxy that runs the user&#39;s web session in a secure,
+virtualized container — no extension on their device, no changes to the
+website — and connects agents to it, giving them <em>eyes</em> (the live DOM) and
+<em>hands</em> (clicking, typing, navigating) in the user&#39;s own browser, in real
+time. Co-browsing is built in: everyone in a session sees — and can move —
+the same pages. <strong>Studio</strong> (studio.webfuse.io) is where you configure
+everything.</p>
 <p><strong>Step 7 — Create the Space.</strong>
 Webfuse Studio → <strong>Spaces → New</strong> → name it <em>Realtime Avatar POC</em>, type
 <strong>meeting</strong>. Then Space <strong>settings → startup page</strong> → <code>https://www.booking.com/</code>
@@ -721,10 +726,16 @@ labeled error; both prove the chain. Don&#39;t script it (§7, bug 4).</p>
 </li>
 </ol>
 <h3>6.3 Webfuse Studio — Space, start page, extension, settings</h3>
-<p><strong>Webfuse in one page (for Realtime Avatar FDEs).</strong> Webfuse puts a shared,
-proxied browser inside a session that several people co-browse at once —
-every participant sees the same pages, and one of them (or the AI) can
-move it for all. The three objects that matter here:</p>
+<p><strong>Webfuse in one page (for Realtime Avatar FDEs).</strong> Webfuse is the
+<strong>actuation layer for AI agents on the live web</strong> — an augmented web
+proxy. When a session starts, Webfuse proxies the user&#39;s browsing through
+a secure, virtualized container (no extension on the user&#39;s device, no
+source changes to the site) and exposes the session to your backend or
+your AI agent over MCP: <em>eyes</em> to see the live DOM, <em>hands</em> to click,
+type and navigate — in the user&#39;s own browser, in real time, not a remote
+one. Session sharing and co-browsing are built-in augmentations: every
+participant sees the same pages, and any of them (or the AI) can move
+them for all. The objects that matter here:</p>
 <ul>
 <li><strong>Studio</strong> — the admin console (studio.webfuse.io). This is where you
 create Spaces, install extensions and edit their settings. If you don&#39;t

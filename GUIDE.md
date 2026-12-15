@@ -81,9 +81,14 @@ she talks to you. Say *"open wikipedia.org"* and watch the tool log fire.
 
 ### Part C — Webfuse (~10 minutes)
 
-New to Webfuse? It is a **shared browser inside a session**: the customer
-and your agents all see (and can move) the same web page together.
-**Studio** (studio.webfuse.io) is where you configure everything.
+New to Webfuse? Webfuse is **the actuation layer for AI agents on the live
+web**: an intelligent proxy that runs the user's web session in a secure,
+virtualized container — no extension on their device, no changes to the
+website — and connects agents to it, giving them *eyes* (the live DOM) and
+*hands* (clicking, typing, navigating) in the user's own browser, in real
+time. Co-browsing is built in: everyone in a session sees — and can move —
+the same pages. **Studio** (studio.webfuse.io) is where you configure
+everything.
 
 **Step 7 — Create the Space.**
 Webfuse Studio → **Spaces → New** → name it *Realtime Avatar POC*, type
@@ -599,10 +604,16 @@ newly created API key while it is active; members cannot (see step 2).
 
 ### 6.3 Webfuse Studio — Space, start page, extension, settings
 
-**Webfuse in one page (for Realtime Avatar FDEs).** Webfuse puts a shared,
-proxied browser inside a session that several people co-browse at once —
-every participant sees the same pages, and one of them (or the AI) can
-move it for all. The three objects that matter here:
+**Webfuse in one page (for Realtime Avatar FDEs).** Webfuse is the
+**actuation layer for AI agents on the live web** — an augmented web
+proxy. When a session starts, Webfuse proxies the user's browsing through
+a secure, virtualized container (no extension on the user's device, no
+source changes to the site) and exposes the session to your backend or
+your AI agent over MCP: *eyes* to see the live DOM, *hands* to click,
+type and navigate — in the user's own browser, in real time, not a remote
+one. Session sharing and co-browsing are built-in augmentations: every
+participant sees the same pages, and any of them (or the AI) can move
+them for all. The objects that matter here:
 
 - **Studio** — the admin console (studio.webfuse.io). This is where you
   create Spaces, install extensions and edit their settings. If you don't
