@@ -97,7 +97,7 @@ const html = `<!DOCTYPE html>
     <span class="brand">Webfuse <span class="x">×</span> Realtime Avatar</span>
     <span class="spacer"></span>
     <a href="index.html">← landing</a>
-    <a href="demo.html">Live demo</a>
+    <a href="demo.html">Demo page</a>
     <a href="https://github.com/vipin-surfly/webfuse-realtimeavatar">GitHub</a>
   </nav>
   <main><article>${body}</article></main>
