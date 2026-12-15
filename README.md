@@ -12,7 +12,7 @@ move while she narrates.
 ![Realtime Avatar × Webfuse — the demo](site/assets/realtime-avatar-demo.mp4)
 
 1. **Demo site** (`site/`, served from GitHub Pages) — the landing page (the
-   "avatar with hands" pitch) and a standalone live demo: one click opens a
+   "avatar with hands" pitch) and a standalone demo page: one click opens a
    real avatar call whose tool plane is wired up, so *"open wikipedia.org"*
    visibly becomes a tool call.
 2. **Session-mint server** (`server.js`) — zero-dependency, holds the
@@ -82,7 +82,7 @@ The full deployment story is in [GUIDE.md §6](GUIDE.md) — the short version:
 ```
 webfuse-realtimeavatar/
 ├── site/index.html            landing page — the avatar-with-hands pitch
-├── site/demo.html             standalone live demo (tool plane wired locally)
+├── site/demo.html             standalone demo page (tool plane wired locally)
 ├── server.js                  zero-dep server: static + /api/session (mint,
 │                              verbatim relay) + /api/release + avatars + credits
 ├── extension/                 Webfuse extension (floating avatar panel)

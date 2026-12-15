@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Live demo — Webfuse × Realtime Avatar</title>
+  <title>Demo — Webfuse × Realtime Avatar</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230d1220'/><circle cx='16' cy='12' r='5' fill='%23e8b4ff'/><path d='M7 26c2-5 6-7 9-7s7 2 9 7' fill='%234da3ff'/></svg>">
   <style>
     :root {
@@ -72,12 +72,12 @@
 <body>
   <header>
     <span class="dot" id="dot"></span>
-    <h1>Realtime Avatar — live demo</h1>
+    <h1>Realtime Avatar — demo</h1>
     <span id="status">Ready</span>
     <a href="guide.html">guide</a>
     <a href="index.html">← back</a>
   </header>
-  <p id="apiNote">Mint endpoint: <code id="apiUrl"></code></p>
+  <p id="apiNote">Mint endpoint: <code id="apiUrl"></code> — this page needs a mint server: run your own (guide §6.2) and it works same-origin, or open it as <code>demo.html?api=https://your-host/api/session</code></p>
 
   <div id="stage">
     <img id="poster" alt="">
@@ -87,7 +87,7 @@
     <div id="overlay">
       <button id="call">Call</button>
       <p id="hint">One click and she is live. Talk to her — and ask her to
-        <i>open a website</i>: that's the tool plane this POC wires into Webfuse
+        <i>open a website</i>: that's the tool plane this demo wires into Webfuse
         (here it opens a tab; in a session it moves the shared browser).</p>
       <p id="err"></p>
     </div>

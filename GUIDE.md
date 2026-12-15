@@ -91,7 +91,7 @@ the same pages. **Studio** (studio.webfuse.io) is where you configure
 everything.
 
 **Step 7 — Create the Space.**
-Webfuse Studio → **Spaces → New** → name it *Realtime Avatar POC*, type
+Webfuse Studio → **Spaces → New** → name it *Realtime Avatar Demo*, type
 **meeting**. Then Space **settings → startup page** → `https://www.booking.com/`
 (full URL, with `https://`).
 ✅ *You now have a Space link like `https://webfuse.com/+your-space/`.*
@@ -128,7 +128,7 @@ for every step in **§6**.
 
 ## 1. What this is
 
-A POC that puts **a live AI avatar with hands inside a Webfuse co-browsing
+A reference implementation that puts **a live AI avatar with hands inside a Webfuse co-browsing
 session**. The character (Realtime Avatar: a face and voice created from one
 portrait, full-duplex, metered by the second) talks with the customer **and
 drives the shared browser** — when she navigates, the page moves for every
@@ -145,9 +145,13 @@ Three deliverables, plus an ops layer:
    - `site/index.html` — the landing page: the "avatar with hands" pitch —
      Realtime Avatar gives the face and voice, Webfuse gives the eyes and
      hands, around the conversation your product already owns.
-   - `site/demo.html` — the standalone live demo: one click, a real avatar
+   - `site/demo.html` — the standalone demo page: one click, a real avatar
      call (voice + video), with the client tool plane wired so
-     *"open wikipedia.org"* visibly becomes a tool call. No Webfuse needed.
+     *"open wikipedia.org"* visibly becomes a tool call. No Webfuse
+     needed — but it does need a mint server: yours locally (§6.2), or
+     any hosted instance via `demo.html?api=https://your-host/api/session`.
+     Nothing is hosted for you: every reader runs their own server with
+     their own key.
 2. **The session-mint server** (`server.js`) — zero-dependency, holds the
    Realtime Avatar API key, mints calls with the client-tool capability,
    relays the grant verbatim, releases slots, and carries the character's
@@ -191,7 +195,7 @@ Three deliverables, plus an ops layer:
        on the Space (manifest.json must sit at the ref's root)
 
    Webfuse
-   ├── Space       "Realtime Avatar POC" (meeting) — start page: booking.com
+   ├── Space       "Realtime Avatar Demo" (meeting) — start page: booking.com
    ├── Extension   "Realtime Avatar for Webfuse" — floats the popup
    │               settings: SESSION_API_URL, AVATAR_ID, IDLE_VIDEO_URL,
    │               POSTER_URL (read at session START, not live)
@@ -217,7 +221,7 @@ Your server decides **who may call and what the character knows** (the mint:
 (the vendored SDK: connect, mic, video surface, tool registration). The API
 key never reaches the browser — the popup only ever knows the mint URL.
 **There is nothing to configure on the Realtime Avatar portal beyond the key
-and the character** — no prompt settings, no webhooks for this POC; the
+and the character** — no prompt settings, no webhooks for this demo; the
 persona lives in `server.js` (`AVATAR_INSTRUCTIONS` / `AVATAR_INITIAL_SAY`
 env overrides) and travels with every mint.
 
@@ -402,7 +406,7 @@ identical).
 ```
 webfuse-realtimeavatar/
 ├── site/index.html            landing page — the avatar-with-hands pitch
-├── site/demo.html             standalone live demo (tool plane wired locally)
+├── site/demo.html             standalone demo page (tool plane wired locally)
 ├── site/vendor/avatar-sdk.mjs vendored SDK bundle (no CDN at runtime)
 ├── server.js                  zero-dep mint server: /api/session (verbatim relay),
 │                              /api/release, /api/avatars, /api/credits + static;
@@ -441,7 +445,7 @@ Three parties provide one thing each. Total time: **~30 minutes**.
 
 ### 6.1 Realtime Avatar portal — key, avatar, credits
 
-Everything for this POC is done in **three portal pages**: Settings → API
+Everything for this demo is done in **three portal pages**: Settings → API
 keys, the Avatars page, and your credit balance. There is **no other
 portal-side configuration** — no app registration, no OAuth client, no
 webhooks, no prompt settings: the character's brain and persona are set at
@@ -450,7 +454,7 @@ identity (a key), a face (an avatar), and a meter (credits).
 
 **The workspace model.** Your signup creates a *workspace*. API keys,
 avatars and credits all belong to the workspace, and roles matter in
-exactly one place in this POC: workspace **owners/admins** can re-copy a
+exactly one place in this demo: workspace **owners/admins** can re-copy a
 newly created API key while it is active; members cannot (see step 2).
 
 1. **Account and credits** — sign up at
@@ -470,7 +474,7 @@ newly created API key while it is active; members cannot (see step 2).
    immediately**: the list stays masked, and only workspace owners/admins
    can re-copy a key while it is active and unexpired (a lost legacy key
    needs replacement, not recovery). The default dashboard key carries
-   every scope; the POC needs exactly these:
+   every scope; the demo needs exactly these:
    | Scope | Used for |
    |---|---|
    | `realtime:write` | mint + release live calls (the whole demo) |
@@ -505,7 +509,7 @@ newly created API key while it is active; members cannot (see step 2).
    `idle-10s.mp4`/`portrait.png` under `characters/rin-ashfall/`, ada-kinetic's
    differ). For your own avatar, find them on the avatar's clips (or probe
    `…/api/assets/public/characters/<slug>/…`). For seeds, the pairs used
-   in this POC are in §6.3 step 4.
+   in this demo are in §6.3 step 4.
 5. **Sanity-check the key** (optional but cheap): `curl -H "Authorization:
    Bearer $KEY" https://realtimeavatar.ai/api/v1/credits/balance` should
    return your balance; `…/api/v1/avatars` your avatar list.
@@ -634,9 +638,9 @@ Now the steps:
 
 **Step 1 — Create the Space** (Studio → Spaces → New):
 
-| Field | Value for this POC | Why |
+| Field | Value for this demo | Why |
 |---|---|---|
-| Name | `Realtime Avatar POC` | any name |
+| Name | `Realtime Avatar Demo` | any name |
 | Type | **meeting** | multi-participant co-browsing — customer + you + a human agent all see the same page; a solo Space has no co-browsing story |
 | Domain | `webfuse.com` (default) | the link prefix |
 | Visibility | members-only | only your team opens it from Studio; session links still work for invited participants |
@@ -657,7 +661,7 @@ starter: opening it boots a session in this Space.
   on any page without touching the start page.
 - Everything else keeps its defaults: *parallel sessions* off (one active
   session at a time), *host rights* admins-only, *identification*
-  anonymous, *access control* public — all fine for a POC.
+  anonymous, *access control* public — all fine for a demo.
 
 **Step 3 — Install the extension** — two ways:
    - **From this repository (recommended)**: Studio → Space → Extensions →
@@ -727,7 +731,7 @@ this build has a row.
 Push to `main` → Pages publishes `site/`. On Pages there is no backend, so
 `demo.html` needs a hosted mint server: `demo.html?api=https://your-host/api/session`.
 
-### 6.6 Production hardening (beyond the POC)
+### 6.6 Production hardening (beyond the demo)
 
 Host `server.js` on any HTTPS host with the key in its environment (the
 tunnel is a demo tool); tighten CORS from `*` to your site + the Webfuse
@@ -747,7 +751,7 @@ and did.
    later click did literally nothing. Fix: wrap the whole start flow in
    `try/finally` so the button always comes back, and surface SDK-load and
    unhandledrejection errors as red text — a silent page is the worst
-   failure mode a POC can have.
+   failure mode a demo can have.
 3. **livekit-client references bare `global`** (its React-Native detector:
    `if(global&&global.LiveKitReactNativeGlobal)`). Fine under webpack/vite
    (they shim `global`), fatal in a plain esbuild ESM bundle on strict
