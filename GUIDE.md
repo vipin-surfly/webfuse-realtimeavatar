@@ -89,7 +89,7 @@ and your agents all see (and can move) the same web page together.
 Webfuse Studio → **Spaces → New** → name it *Realtime Avatar POC*, type
 **meeting**. Then Space **settings → startup page** → `https://www.booking.com/`
 (full URL, with `https://`).
-✅ *You now have a Space link like `https://webfu.se/+your-space/`.*
+✅ *You now have a Space link like `https://webfuse.com/+your-space/`.*
 
 **Step 8 — Install the extension.**
 Studio → your Space → **Extensions** → install **from repository**:
@@ -608,7 +608,7 @@ move it for all. The three objects that matter here:
   create Spaces, install extensions and edit their settings. If you don't
   have a Webfuse account yet, contact support@webfuse.com for a trial.
 - **Space** — the configuration container: settings, start page, apps,
-  extensions. Identified by its link (`https://webfu.se/+slug/`).
+  extensions. Identified by its link (`https://webfuse.com/+slug/`).
 - **Session** — one browsing instance of a Space, co-browsed by N
   participants (customer, you, a human agent). Opening the Space link
   starts one; **the extension and its settings load when the session
@@ -627,10 +627,10 @@ Now the steps:
 |---|---|---|
 | Name | `Realtime Avatar POC` | any name |
 | Type | **meeting** | multi-participant co-browsing — customer + you + a human agent all see the same page; a solo Space has no co-browsing story |
-| Domain | `webfu.se` (default) | the link prefix |
+| Domain | `webfuse.com` (default) | the link prefix |
 | Visibility | members-only | only your team opens it from Studio; session links still work for invited participants |
 
-The Space's link becomes `https://webfu.se/+<slug>/` — that is the session
+The Space's link becomes `https://webfuse.com/+<slug>/` — that is the session
 starter: opening it boots a session in this Space.
 
 **Step 2 — Configure the session settings** (Space → Settings):
