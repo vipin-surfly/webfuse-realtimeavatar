@@ -9,6 +9,8 @@ assistant on Booking.com: she asks for destination and dates, then takes the
 session wherever the trip needs, with every participant watching the page
 move while she narrates.
 
+![Realtime Avatar × Webfuse — the demo](site/assets/realtime-avatar-demo.mp4)
+
 1. **Demo site** (`site/`, served from GitHub Pages) — the landing page (the
    "avatar with hands" pitch) and a standalone live demo: one click opens a
    real avatar call whose tool plane is wired up, so *"open wikipedia.org"*

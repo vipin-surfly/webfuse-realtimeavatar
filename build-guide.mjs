@@ -9,7 +9,14 @@ import { marked } from "marked";
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const md = readFileSync(join(ROOT, "GUIDE.md"), "utf8");
 marked.setOptions({ gfm: true });
-const body = marked.parse(md);
+let body = marked.parse(md);
+
+// markdown images of .mp4 render as <img> — swap for a real player
+body = body.replace(
+  /<img[^>]*src="([^"]*\.mp4)"[^>]*>/g,
+  (m, src) =>
+    `<video controls muted playsinline preload="metadata" src="${src}" style="width:100%;border:1px solid var(--border);border-radius:14px;background:#000;"></video>`,
+);
 
 const html = `<!DOCTYPE html>
 <html lang="en">

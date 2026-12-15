@@ -4,6 +4,11 @@
 reference — what each piece is, why it works that way, the bugs we hit,
 and the troubleshooting table.
 
+This is what you are building — a live avatar who asks about your trip and
+drives the co-browsed Booking.com page for every participant, by voice:
+
+![Realtime Avatar × Webfuse — the demo](site/assets/realtime-avatar-demo.mp4)
+
 ---
 
 ## The 10 steps (~30 minutes)
