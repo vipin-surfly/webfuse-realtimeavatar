@@ -18,6 +18,12 @@ body = body.replace(
     `<video controls muted playsinline preload="metadata" src="${src}" style="width:100%;border:1px solid var(--border);border-radius:14px;background:#000;"></video>`,
 );
 
+// GUIDE.md paths are repo-root-relative ("site/assets/…") for GitHub's
+// renderer — but Pages serves the *contents of site/* as its root, so
+// strip the prefix: /site/assets/x.mp4 would 404 ("no video with
+// supported format" in Firefox), /assets/x.mp4 is the real URL.
+body = body.replace(/(src|href)="site\//g, '$1="');
+
 const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
